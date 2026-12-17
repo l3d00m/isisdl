@@ -155,6 +155,13 @@ class SessionWithKey(Session):
     def head_(self, url: str, *args: Any, **kwargs: Any) -> Optional[Response]:
         return cast(Optional[Response], self._timeouter(super().head, url, *args, **kwargs))
 
+    def token_params(self, url: str) -> Dict[str, str]:
+        # The token grants full API access, so never hand it to third-party hosts
+        if urlparse(url).hostname == "isis.tu-berlin.de":
+            return {"token": self.token}
+
+        return {}
+
     def __str__(self) -> str:
         return "~Session~"
 
@@ -348,7 +355,7 @@ class MediaContainer:
                 return cls(container._name, container.url, container.url, container.parent_path.joinpath(sanitize_name(container._name, False)),
                            container.time, container.course, container.media_type, container.size, _newly_discovered=True).dump()
 
-            con = session.get_(download_url or container.url, params={"token": session.token}, stream=True)
+            con = session.get_(download_url or container.url, params=session.token_params(download_url or container.url), stream=True)
             if con is None:
                 database_helper.add_bad_url(container.url)
                 return None
@@ -541,7 +548,7 @@ class MediaContainer:
         if is_stream:
             throttler.start_stream(self.path)
 
-        download = session.get_(self.download_url, params={"token": session.token}, stream=True)
+        download = session.get_(self.download_url, params=session.token_params(self.download_url), stream=True)
 
         if download is None or not download.ok:
             if download is not None:
