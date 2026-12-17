@@ -3,9 +3,10 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections import defaultdict
+from collections.abc import Iterable
 from sqlite3 import Connection, Cursor
 from threading import Lock
-from typing import TYPE_CHECKING, cast, Set, Dict, List, Any, Union, DefaultDict, Iterable
+from typing import TYPE_CHECKING, Any, cast
 
 from isisdl.settings import database_file_location
 
@@ -20,8 +21,8 @@ class DatabaseHelper:
     __slots__ = tuple(__annotations__)
 
     lock = Lock()
-    _bad_urls: Set[str] = set()
-    _url_container_mapping: Dict[str, Iterable[Any]] = {}
+    _bad_urls: set[str] = set()
+    _url_container_mapping: dict[str, Iterable[Any]] = {}
 
     def __init__(self) -> None:
         from isisdl.utils import path
@@ -47,8 +48,8 @@ class DatabaseHelper:
                 (id text primary key unique, json text)
             """)
 
-    def get_state(self) -> Dict[str, List[Any]]:
-        res: Dict[str, List[Any]] = {}
+    def get_state(self) -> dict[str, list[Any]]:
+        res: dict[str, list[Any]] = {}
         with self.lock:
             names = self.cur.execute("""SELECT name FROM sqlite_master where type = 'table' """).fetchall()
             for name in names:
@@ -81,7 +82,7 @@ class DatabaseHelper:
             elif isinstance(config["database_version"], int):
                 return config["database_version"]
             else:
-                assert False
+                raise AssertionError()
 
         if config == {}:
             return int(Config.default("database_version"))
@@ -89,7 +90,7 @@ class DatabaseHelper:
         return 1
 
     def does_checksum_exist(self, checksum: str) -> bool:
-        return bool()
+        return False
 
     def delete_file_by_checksum(self, checksum: str) -> None:
         with self.lock:
@@ -109,7 +110,7 @@ class DatabaseHelper:
 
         self._url_container_mapping[f"{file.url} {file.course.course_id}"] = tup
 
-    def add_pre_containers(self, files: List[MediaContainer]) -> None:
+    def add_pre_containers(self, files: list[MediaContainer]) -> None:
         with self.lock:
             self.cur.executemany("""
                 INSERT OR REPLACE INTO fileinfo values (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -118,7 +119,7 @@ class DatabaseHelper:
 
         self._url_container_mapping.update(self.get_containers())
 
-    def get_checksums_per_course(self) -> Dict[int, Set[str]]:
+    def get_checksums_per_course(self) -> dict[int, set[str]]:
         ret = defaultdict(set)
         with self.lock:
             for course_id, checksum in self.cur.execute("""SELECT course_id, checksum from fileinfo WHERE checksum IS NOT NULL""").fetchall():
@@ -126,14 +127,14 @@ class DatabaseHelper:
 
         return ret
 
-    def set_config(self, config: Dict[str, Union[bool, str, int, None, Dict[int, str]]]) -> None:
+    def set_config(self, config: dict[str, bool | str | int | None | dict[int, str]]) -> None:
         with self.lock:
             self.cur.execute("""
                 INSERT OR REPLACE INTO json_strings VALUES (?, ?)
             """, ("config", json.dumps(config)))
             self.con.commit()
 
-    def get_config(self) -> DefaultDict[str, Union[bool, str, int, None, Dict[int, str]]]:
+    def get_config(self) -> defaultdict[str, bool | str | int | None | dict[int, str]]:
         with self.lock:
             data = self.cur.execute("SELECT json from json_strings where id=\"config\"").fetchone()
             if data is None:
@@ -159,7 +160,7 @@ class DatabaseHelper:
             self.con.commit()
             self._bad_urls.add(url)
 
-    def get_bad_urls(self) -> List[str]:
+    def get_bad_urls(self) -> list[str]:
         with self.lock:
             data = self.cur.execute("SELECT json FROM json_strings where id=\"bad_url_cache\"").fetchone()
             if data is None:
@@ -171,21 +172,21 @@ class DatabaseHelper:
             if data[0] is None:
                 return []
 
-            return cast(List[str], json.loads(data[0]))
+            return cast(list[str], json.loads(data[0]))
 
-    def get_containers(self) -> Dict[str, Iterable[Any]]:
+    def get_containers(self) -> dict[str, Iterable[Any]]:
         with self.lock:
             res = self.cur.execute("SELECT * FROM fileinfo").fetchall()
 
         return {f"{item[1]} {item[5]}": item for item in res}
 
-    def get_checksums(self) -> Set[str]:
+    def get_checksums(self) -> set[str]:
         with self.lock:
             res = self.cur.execute("SELECT checksum FROM fileinfo").fetchall()
 
         return set(map(lambda x: str(x[0]), res))
 
-    def know_url(self, url: str, course_id: int) -> Union[bool, Iterable[Any]]:
+    def know_url(self, url: str, course_id: int) -> bool | Iterable[Any]:
         if url in self._bad_urls:
             return False
 
@@ -208,12 +209,12 @@ class DatabaseHelper:
             self.cur.execute("INSERT OR REPLACE INTO json_strings VALUES (?, ?)", ("inefficient_videos", json.dumps(data)))
             self.con.commit()
 
-    def get_inefficient_videos(self) -> Dict[str, float]:
+    def get_inefficient_videos(self) -> dict[str, float]:
         with self.lock:
             data = self.cur.execute("SELECT json FROM json_strings where id=\"inefficient_videos\"").fetchone()
             if data is None or len(data) == 0:
                 return {}
-            return cast(Dict[str, float], json.loads(data[0]))
+            return cast(dict[str, float], json.loads(data[0]))
 
     def set_total_time_compressing(self, amount: int) -> None:
         with self.lock:

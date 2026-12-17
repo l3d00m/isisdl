@@ -1,6 +1,5 @@
 import random
 import string
-from typing import Tuple
 
 from isisdl.backend.crypt import get_credentials
 
@@ -10,7 +9,7 @@ def generate_random_string() -> str:
     return alphabet + "".join(random.choice(alphabet) for _ in range(32))
 
 
-def generate_user() -> Tuple[str, str]:
+def generate_user() -> tuple[str, str]:
     return generate_random_string(), generate_random_string()
 
 

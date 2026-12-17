@@ -10,15 +10,14 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import repeat
 from multiprocessing import cpu_count
 from pathlib import Path
-from typing import List, Tuple, Optional, Dict, DefaultDict, Set, Union
 
 from isisdl.backend.crypt import get_credentials
-from isisdl.backend.request_helper import RequestHelper, MediaContainer
+from isisdl.backend.request_helper import MediaContainer, RequestHelper
 from isisdl.backend.status import RequestHelperStatus, Status
-from isisdl.settings import database_file_location, lock_file_location, enable_multithread, log_file_location
-from isisdl.utils import path, calculate_local_checksum, database_helper, sanitize_name, do_ffprobe, get_input, MediaType, HumanBytes
+from isisdl.settings import database_file_location, enable_multithread, lock_file_location, log_file_location
+from isisdl.utils import HumanBytes, MediaType, calculate_local_checksum, database_helper, do_ffprobe, get_input, path, sanitize_name
 
-_checksum_cache: Dict[Path, str] = {}
+_checksum_cache: dict[Path, str] = {}
 
 
 def delete_missing_files_from_database(helper: RequestHelper) -> None:
@@ -63,8 +62,8 @@ not_considered_files = {
 
 
 def restore_file(
-        file: Path, filename_mapping: Dict[Path, MediaContainer], files_for_course: Dict[Path, DefaultDict[int, List[MediaContainer]]], checksums: Set[str], status: Optional[Status] = None
-) -> Tuple[Optional[FileStatus], Union[Path, MediaContainer]]:
+        file: Path, filename_mapping: dict[Path, MediaContainer], files_for_course: dict[Path, defaultdict[int, list[MediaContainer]]], checksums: set[str], status: Status | None = None
+) -> tuple[FileStatus | None, Path | MediaContainer]:
     try:
         if file in not_considered_files:
             return None, file
@@ -107,10 +106,8 @@ def restore_file(
             return FileStatus.to_dump, possible
 
         # Second heuristic: File size
-        for course, files in files_for_course.items():
-            if file.is_relative_to(course):
-                break
-        else:
+        files = next((files for course, files in files_for_course.items() if file.is_relative_to(course)), None)
+        if files is None:
             # Not inside a known course directory, so not ours to judge (or delete)
             return None, file
 
@@ -134,12 +131,12 @@ def restore_file(
             status.done()
 
 
-def restore_database_state(_content: Dict[MediaType, List[MediaContainer]], helper: RequestHelper, status: Optional[Status] = None) -> None:
+def restore_database_state(_content: dict[MediaType, list[MediaContainer]], helper: RequestHelper, status: Status | None = None) -> None:
     content = [item for row in list(item for item in _content.values()) for item in row]
     filename_mapping = {file.path: file for file in content}
     checksums = database_helper.get_checksums()
     # Only courses that are actually synced: files of blacklisted courses must not be reported as corrupted
-    files_for_course: Dict[Path, DefaultDict[int, List[MediaContainer]]] = {course.path(): defaultdict(list) for course in helper.courses}
+    files_for_course: dict[Path, defaultdict[int, list[MediaContainer]]] = {course.path(): defaultdict(list) for course in helper.courses}
 
     course_id_path_mapping = {course.course_id: course.path() for course in helper.courses}
 
@@ -165,7 +162,7 @@ def restore_database_state(_content: Dict[MediaType, List[MediaContainer]], help
 
     num_recovered, num_unchanged, num_corrupted = 0, 0, 0
     size_recovered, size_unchanged, size_corrupted = 0, 0, 0
-    corrupted_files: Set[Path] = set()
+    corrupted_files: set[Path] = set()
     for item in files:
         if item[0] is None:
             pass
@@ -190,7 +187,7 @@ def restore_database_state(_content: Dict[MediaType, List[MediaContainer]], help
                 size_unchanged += item[1].size
 
         else:
-            assert False
+            raise AssertionError()
 
     max_len = max(len(str(item)) for item in [num_recovered, num_unchanged, num_corrupted])
     print(f"I have achieved the following:\n\n"

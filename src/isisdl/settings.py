@@ -12,10 +12,11 @@ from collections import defaultdict
 from hashlib import sha256
 from http.client import HTTPSConnection
 from pathlib import Path
-from typing import Any, DefaultDict, Dict, Optional, Set
+from typing import Any
 
 import psutil as psutil
 from cryptography.hazmat.primitives.hashes import SHA3_512
+
 try:
     from psutil._common import sdiskpart  # type: ignore[attr-defined]
 except ImportError:  # psutil >= 7.2 moved the named tuples
@@ -81,9 +82,9 @@ source_code_location = Path(isisdl.__file__).parent
 # Forbidden chars lookup-able dependent on OS.
 # Reference: https://en.wikipedia.org/wiki/Filename#Reserved_characters_and_words
 
-windows_forbidden_chars: Set[str] = {"\\", "/", "?", "*", ":", "|", "\"", "<", ">", "\0"}
-linux_forbidden_chars: Set[str] = {"\0", "/"}
-macos_forbidden_chars: Set[str] = {"\0", "/"}
+windows_forbidden_chars: set[str] = {"\\", "/", "?", "*", ":", "|", "\"", "<", ">", "\0"}
+linux_forbidden_chars: set[str] = {"\0", "/"}
+macos_forbidden_chars: set[str] = {"\0", "/"}
 
 if is_windows:
     forbidden_chars = windows_forbidden_chars
@@ -225,7 +226,7 @@ _url_finder = r"""(?i)\b((?:https?:(?:/{1,3}|[a-z0-9%])|[a-z0-9.\-]+[.](?:com|ne
 url_finder = re.compile(_url_finder)
 
 # Testing urls to be excluded. We know that they will not lead to a valid download.
-testing_bad_urls: Set[str] = {
+testing_bad_urls: set[str] = {
     'https://tubcloud.tu-berlin.de/s/d8R6wdi2sTt5Jrj',
 }
 
@@ -266,7 +267,7 @@ extern_ignore = re.compile(
 # -/- Regex stuff ---
 
 
-def parse_config_file() -> DefaultDict[str, Any]:
+def parse_config_file() -> defaultdict[str, Any]:
     try:
         with open(config_file_location) as f:
             _dat = safe_load(f)
@@ -293,7 +294,7 @@ def parse_config_file() -> DefaultDict[str, Any]:
 
 
 # This is a constant to be overwritten for debugging purposes from the config file
-force_filesystem: Optional[str] = None
+force_filesystem: str | None = None
 
 # Parse the config file into the globals if on Posix
 if not is_windows:
@@ -378,13 +379,13 @@ testing_download_sizes = {
 # Reference: https://en.wikipedia.org/wiki/Comparison_of_file_systems#Limits
 
 # Find out the `_path` of the mounted directory where the `working_dir_location` lives
-_mount_partitions: Dict[str, sdiskpart] = {part.mountpoint: part for part in psutil.disk_partitions()}
+_mount_partitions: dict[str, sdiskpart] = {part.mountpoint: part for part in psutil.disk_partitions()}
 
 _working_path = Path(working_dir_location)
 while (_path := str(_working_path.resolve())) not in _mount_partitions and _working_path.resolve().parent != _working_path.resolve():
     _working_path = _working_path.parent
 
-_fs_forbidden_chars: Dict[str, Set[str]] = {
+_fs_forbidden_chars: dict[str, set[str]] = {
     "ext": linux_forbidden_chars,
     "ext2": linux_forbidden_chars,
     "ext3": linux_forbidden_chars,

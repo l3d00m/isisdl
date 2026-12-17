@@ -4,12 +4,12 @@ import enum
 import shutil
 import time
 from datetime import datetime, timedelta
-from threading import Thread, Lock
-from typing import List, Optional, Dict, Any, TYPE_CHECKING
+from threading import Lock, Thread
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
-from isisdl.settings import status_chop_off, is_windows, status_time, status_progress_bar_resolution, is_testing, course_pad_minimum_width, hostname_pad_minimum_width
-from isisdl.utils import clear, HumanBytes, args, MediaType, DownloadThrottler
+from isisdl.settings import course_pad_minimum_width, hostname_pad_minimum_width, is_testing, is_windows, status_chop_off, status_progress_bar_resolution, status_time
+from isisdl.utils import DownloadThrottler, HumanBytes, MediaType, args, clear
 
 if TYPE_CHECKING:
     from isisdl.backend.request_helper import MediaContainer, PreMediaContainer, RequestHelper
@@ -21,7 +21,7 @@ def maybe_chop_off_str(st: str, width: int) -> str:
     return st.ljust(width)
 
 
-def print_log_messages(strings: List[str], last_num: int) -> int:
+def print_log_messages(strings: list[str], last_num: int) -> int:
     if last_num:
         if is_windows:
             # Windows does not support ANSI escape sequences…
@@ -43,10 +43,10 @@ def print_log_messages(strings: List[str], last_num: int) -> int:
 
 
 class Status(Thread):
-    total: Optional[int]
+    total: int | None
     message: str
 
-    count: Optional[int] = None
+    count: int | None = None
     _show_progress_bar: bool = True
     _show_eta: bool = True
     _eta_start_time: datetime = datetime.now()
@@ -56,7 +56,7 @@ class Status(Thread):
     _running = True
     _lock = Lock()
 
-    def __init__(self, message: str = "", total: Optional[int] = None) -> None:
+    def __init__(self, message: str = "", total: int | None = None) -> None:
         self.message = message
         self.count = 0
         self.total = total
@@ -99,7 +99,7 @@ class Status(Thread):
             self._i = (self._i + 1) % 4
             time.sleep(status_time)
 
-    def generate_log_message(self) -> List[str]:
+    def generate_log_message(self) -> list[str]:
         return []
 
     def add(self, num: int) -> None:
@@ -126,7 +126,7 @@ class StatusOptions(enum.Enum):
 
 class RequestHelperStatus(Status):
     status: StatusOptions
-    files: List[PreMediaContainer]
+    files: list[PreMediaContainer]
 
     def __init__(self) -> None:
         self.set_status(StatusOptions.startup)
@@ -136,7 +136,7 @@ class RequestHelperStatus(Status):
     def set_total(self, total: int) -> None:
         self.total = total
 
-    def set_build_cache_files(self, files: List[PreMediaContainer]) -> None:
+    def set_build_cache_files(self, files: list[PreMediaContainer]) -> None:
         self.files = files
 
     def set_status(self, status: StatusOptions) -> None:
@@ -159,11 +159,11 @@ class RequestHelperStatus(Status):
         else:
             self.message = ""
 
-    def generate_log_message(self) -> List[str]:
+    def generate_log_message(self) -> list[str]:
         if self.status != StatusOptions.building_cache:
             return []
 
-        mapping: Dict[MediaType, List[PreMediaContainer]] = {typ: [] for typ in MediaType}
+        mapping: dict[MediaType, list[PreMediaContainer]] = {typ: [] for typ in MediaType}
 
         for file in self.files:
             mapping[file.media_type].append(file)
@@ -181,10 +181,10 @@ class CompressStatusUwU(Status):
     _show_progress_bar = False
     _show_eta = False
 
-    files: List[MediaContainer]
+    files: list[MediaContainer]
     helper: RequestHelper
 
-    def __init__(self, files: List[MediaContainer], helper: RequestHelper) -> None:
+    def __init__(self, files: list[MediaContainer], helper: RequestHelper) -> None:
         super().__init__("Compressing files", len(files))
 
 
@@ -192,7 +192,7 @@ class DownloadStatus(Status):
     _show_progress_bar = False
     _show_eta = False
 
-    def __init__(self, files: Dict[MediaType, List[MediaContainer]], num_threads: int, throttler: DownloadThrottler):
+    def __init__(self, files: dict[MediaType, list[MediaContainer]], num_threads: int, throttler: DownloadThrottler):
         self.files = [item for row in list(files.values()) for item in row]
         self.finished_files = 0
         self.total_size = sum(item.size for item in self.files if item.size != -1)
@@ -201,8 +201,8 @@ class DownloadStatus(Status):
         self.num_threads = num_threads
         self.throttler = throttler
 
-        self.thread_files: Dict[int, Optional[MediaContainer]] = {i: None for i in range(num_threads)}
-        self.stream_file: Optional[MediaContainer] = None
+        self.thread_files: dict[int, MediaContainer | None] = {i: None for i in range(num_threads)}
+        self.stream_file: MediaContainer | None = None
         super().__init__("Downloading content", total=len(self.files))
 
     def add_container(self, thread_id: int, container: MediaContainer) -> None:
@@ -229,7 +229,7 @@ class DownloadStatus(Status):
             elif item._stop:
                 self.total_downloaded += item.size
 
-    def generate_log_message(self) -> List[str]:
+    def generate_log_message(self) -> list[str]:
         log_strings = []
 
         total_size = sum(item.size for item in self.files if item.size != -1)
@@ -252,7 +252,7 @@ class DownloadStatus(Status):
         course_pad = max(max(len(str(item.course)) if item is not None else 1 for item in self.thread_files.values()), course_pad_minimum_width)
         hostname_pad = max(max(len(urlparse(item.url).hostname or "") if item is not None else 1 for item in self.thread_files.values()), hostname_pad_minimum_width)
 
-        for thread_id, container in self.thread_files.items():
+        for _thread_id, container in self.thread_files.items():
             if container is None:
                 if args.stream is False:
                     log_strings.append("")

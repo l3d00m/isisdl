@@ -11,16 +11,30 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
-from statistics import variance, stdev, mean
-from threading import Thread, Lock
-from typing import Optional, List, Dict, Any, Tuple
+from statistics import mean, stdev, variance
+from threading import Lock, Thread
+from typing import Any
 
 from isisdl.backend.crypt import get_credentials
-from isisdl.backend.request_helper import RequestHelper, MediaContainer
-from isisdl.backend.status import print_log_messages, RequestHelperStatus
-from isisdl.settings import is_windows, has_ffmpeg, status_time, ffmpeg_args, enable_multithread, compress_duration_for_to_low_efficiency, compress_std_mavg_size, \
-    compress_minimum_stdev, compress_minimum_score, compress_score_mavg_size, compress_insta_kill_score, compress_duration_for_insta_kill, is_first_time, error_text
-from isisdl.utils import on_kill, HumanBytes, do_ffprobe, generate_error_message, OnKill, database_helper, MediaType
+from isisdl.backend.request_helper import MediaContainer, RequestHelper
+from isisdl.backend.status import RequestHelperStatus, print_log_messages
+from isisdl.settings import (
+    compress_duration_for_insta_kill,
+    compress_duration_for_to_low_efficiency,
+    compress_insta_kill_score,
+    compress_minimum_score,
+    compress_minimum_stdev,
+    compress_score_mavg_size,
+    compress_std_mavg_size,
+    enable_multithread,
+    error_text,
+    ffmpeg_args,
+    has_ffmpeg,
+    is_first_time,
+    is_windows,
+    status_time,
+)
+from isisdl.utils import HumanBytes, MediaType, OnKill, database_helper, do_ffprobe, generate_error_message, on_kill
 
 
 def check_ffmpeg_exists() -> None:
@@ -38,14 +52,14 @@ def check_ffmpeg_exists() -> None:
     sys.exit(1)
 
 
-def vstream_from_probe(probe: Optional[Dict[str, Any]]) -> Optional[Dict[str, str]]:
+def vstream_from_probe(probe: dict[str, Any] | None) -> dict[str, str] | None:
     if probe is None:
         return None
 
     return next((stream for stream in probe['streams'] if stream['codec_type'] == 'video'), None)
 
 
-def metadata_hash_from_file(file: Path) -> Optional[str]:
+def metadata_hash_from_file(file: Path) -> str | None:
     prev_metadata = vstream_from_probe(do_ffprobe(file))
 
     if prev_metadata is None:
@@ -61,7 +75,7 @@ def format_seconds(seconds: float) -> str:
     seconds %= (60 * 60)
     minutes = seconds // 60
     seconds %= 60
-    return "%02i:%02i:%02i" % (hours, minutes, seconds)
+    return f"{int(hours):02}:{int(minutes):02}:{int(seconds):02}"
 
 
 def make_temp_filename(file: MediaContainer) -> str:
@@ -69,8 +83,8 @@ def make_temp_filename(file: MediaContainer) -> str:
     return os.path.join(head, ".tmp_" + tail)
 
 
-stop_encoding: Optional[bool] = None
-current_pid: Optional[int] = None
+stop_encoding: bool | None = None
+current_pid: int | None = None
 total_time_for_compression = 0
 
 
@@ -113,14 +127,14 @@ def calculate_efficiency(now: float, prev: float) -> float:
     return (now - prev) / prev
 
 
-def calculate_average(lst: List[Any]) -> float:
+def calculate_average(lst: list[Any]) -> float:
     if not lst:
         return 0
     return float(sum(lst) / len(lst))
 
 
 # Copied from https://stackabuse.com/covariance-and-correlation-in-python/
-def covariance(x: List[int], y: List[float]) -> float:
+def covariance(x: list[int], y: list[float]) -> float:
     # Finding the mean of the series x and y
     mean_x = sum(x) / float(len(x))
     mean_y = sum(y) / float(len(y))
@@ -135,19 +149,19 @@ def covariance(x: List[int], y: List[float]) -> float:
 
 # TODO: Migrate this to Status
 class CompressStatus(Thread):
-    files: List[MediaContainer]
+    files: list[MediaContainer]
     helper: RequestHelper
 
-    cur_file: Optional[MediaContainer]
-    cur_file_probe: Optional[Dict[str, Any]]
-    ffmpeg: Optional[subprocess.Popen[str]]
-    start_time_for_video: Optional[float]
+    cur_file: MediaContainer | None
+    cur_file_probe: dict[str, Any] | None
+    ffmpeg: subprocess.Popen[str] | None
+    start_time_for_video: float | None
 
-    curr_scores_no_time: List[float]
-    curr_scores_with_time: List[float]
-    curr_size_regression_estimates: List[float]
-    curr_size_regression_frame_estimates: List[int]
-    curr_size_estimates: List[float]
+    curr_scores_no_time: list[float]
+    curr_scores_with_time: list[float]
+    curr_size_regression_estimates: list[float]
+    curr_size_regression_frame_estimates: list[int]
+    curr_size_estimates: list[float]
 
     num_under_efficiency_limit: int
     last_text_len: int
@@ -155,7 +169,7 @@ class CompressStatus(Thread):
 
     __slots__ = tuple(__annotations__)
 
-    def __init__(self, files: List[MediaContainer], helper: RequestHelper) -> None:
+    def __init__(self, files: list[MediaContainer], helper: RequestHelper) -> None:
         self.files = files
         self.helper = helper
         self.lock = Lock()
@@ -280,13 +294,13 @@ class CompressStatus(Thread):
                         if ffmpeg_out:
                             _frame = re.findall(r"frame= *(\d+)", ffmpeg_out)
                             if _frame:
-                                frame: Optional[int] = int(_frame[0])
+                                frame: int | None = int(_frame[0])
                             else:
                                 frame = None
 
                             _fps = re.findall(r"fps=(.+?) ", ffmpeg_out)
                             if _fps:
-                                fps: Optional[float] = float(_fps[0])
+                                fps: float | None = float(_fps[0])
                             else:
                                 fps = None
 
@@ -320,8 +334,8 @@ class CompressStatus(Thread):
 
                                     _estimated_file_perc = calculate_efficiency(_estimated_file_size, float(prev_size))
 
-                                    estimated_file_size: Optional[float] = _estimated_file_size
-                                    estimated_file_perc: Optional[float] = _estimated_file_perc
+                                    estimated_file_size: float | None = _estimated_file_size
+                                    estimated_file_perc: float | None = _estimated_file_perc
 
                                     self.curr_size_estimates.append(_estimated_file_perc)
                                 else:
@@ -396,7 +410,7 @@ class CompressStatus(Thread):
             "size_skipped": 0,
             "num_processed": 0,
             "num_skipped": 0,
-        } for course in self.helper.courses if any((file.course.course_id == course.course_id for file in self.files))}
+        } for course in self.helper.courses if any(file.course.course_id == course.course_id for file in self.files)}
 
         inefficient = database_helper.get_inefficient_videos()
 
@@ -444,7 +458,7 @@ class CompressStatus(Thread):
         print_log_messages(log_strings, 0)
 
 
-def compress(files: List[MediaContainer]) -> None:
+def compress(files: list[MediaContainer]) -> None:
     assert compress_status is not None
 
     try:
@@ -527,13 +541,13 @@ def main() -> None:
         _ffprobes = [do_ffprobe(item.path) for item in content]
 
     ffprobes = filter(lambda x: x is not None, _ffprobes)
-    content_and_score: List[Tuple[MediaContainer, int]] = []
+    content_and_score: list[tuple[MediaContainer, int]] = []
     # TODO: Get rid of this.
     to_inefficient = database_helper.get_inefficient_videos()
     already_h265 = []
     inefficient_videos = []
 
-    for con, ff in zip(content, ffprobes):
+    for con, ff in zip(content, ffprobes, strict=False):
         if database_helper.make_inefficient_file_name(con) in to_inefficient:
             inefficient_videos.append(con)
             continue
@@ -562,8 +576,8 @@ def main() -> None:
     compress_thread.join()
 
 
-compress_status: Optional[CompressStatus] = None
-compress_thread: Optional[Thread] = None
+compress_status: CompressStatus | None = None
+compress_thread: Thread | None = None
 
 # TODO:
 #   Human readable for compression score

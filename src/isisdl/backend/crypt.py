@@ -2,16 +2,15 @@ import base64
 import getpass
 import os
 import sys
-from typing import Optional, List
 
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
-from isisdl.settings import password_hash_algorithm, password_hash_length, password_hash_iterations, env_var_name_username, env_var_name_password, is_autorun, master_password, error_text
+from isisdl.settings import env_var_name_password, env_var_name_username, error_text, is_autorun, master_password, password_hash_algorithm, password_hash_iterations, password_hash_length
 from isisdl.utils import User, config
 
-last_password: Optional[str] = None
-last_username: Optional[str] = None
+last_password: str | None = None
+last_username: str | None = None
 
 
 def generate_key(password: str) -> bytes:
@@ -39,7 +38,7 @@ def encryptor(password: str, content: str) -> str:
     return Fernet(key).encrypt(content.encode()).decode()
 
 
-def decryptor(password: str, content: str) -> Optional[str]:
+def decryptor(password: str, content: str) -> str | None:
     key = generate_key(password)
 
     try:
@@ -55,7 +54,7 @@ def decryptor(password: str, content: str) -> Optional[str]:
         return None
 
 
-def store_user(user: User, password: Optional[str] = None) -> None:
+def store_user(user: User, password: str | None = None) -> None:
     encrypted = encryptor(password or master_password, user.password)
 
     config.username = user.username
@@ -63,7 +62,7 @@ def store_user(user: User, password: Optional[str] = None) -> None:
     config.password_encrypted = bool(password)
 
 
-def get_credentials(alternative_master_passwords: Optional[List[str]] = None) -> User:
+def get_credentials(alternative_master_passwords: list[str] | None = None) -> User:
     """
     Prioritizes:
         Cached Password > Environment variable > Database > Input

@@ -2,14 +2,14 @@ import os
 import random
 import shutil
 import string
-from typing import Any, List, Dict
+from typing import Any
 
 import pytest
 
 from isisdl.backend.database_helper import DatabaseHelper
-from isisdl.backend.request_helper import RequestHelper, MediaContainer, CourseDownloader
-from isisdl.settings import testing_download_sizes, env_var_name_username, env_var_name_password, database_file_location, lock_file_location, log_file_location
-from isisdl.utils import User, config, calculate_local_checksum, MediaType, path, startup, database_helper
+from isisdl.backend.request_helper import CourseDownloader, MediaContainer, RequestHelper
+from isisdl.settings import database_file_location, env_var_name_password, env_var_name_username, lock_file_location, log_file_location, testing_download_sizes
+from isisdl.utils import MediaType, User, calculate_local_checksum, config, database_helper, path, startup
 
 
 def remove_old_files() -> None:
@@ -45,10 +45,10 @@ def test_request_helper(request_helper: RequestHelper) -> None:
     assert len(request_helper.courses) > 5
 
 
-def chop_down_size(files_type: Dict[MediaType, List[MediaContainer]]) -> Dict[MediaType, List[MediaContainer]]:
-    ret_files: Dict[MediaType, List[MediaContainer]] = {typ: [] for typ in MediaType}
+def chop_down_size(files_type: dict[MediaType, list[MediaContainer]]) -> dict[MediaType, list[MediaContainer]]:
+    ret_files: dict[MediaType, list[MediaContainer]] = {typ: [] for typ in MediaType}
 
-    for (typ, files), ret in zip(files_type.items(), ret_files.values()):
+    for (typ, files), ret in zip(files_type.items(), ret_files.values(), strict=False):
         if not files or sum(file.size for file in files) == 0:
             continue
 
@@ -67,7 +67,7 @@ def chop_down_size(files_type: Dict[MediaType, List[MediaContainer]]) -> Dict[Me
     return ret_files
 
 
-def get_content_to_download(request_helper: RequestHelper, monkeypatch: Any) -> Dict[MediaType, List[MediaContainer]]:
+def get_content_to_download(request_helper: RequestHelper, monkeypatch: Any) -> dict[MediaType, list[MediaContainer]]:
     con = request_helper.download_content()
     content = chop_down_size(con)
     monkeypatch.setattr("isisdl.backend.request_helper.RequestHelper.download_content", lambda _=None, __=None: content)

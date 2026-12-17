@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Any
 
-from isisdl.backend.request_helper import MediaContainer, Course
+from isisdl.backend.request_helper import Course, MediaContainer
 from isisdl.utils import MediaType, Token, database_helper
 
 

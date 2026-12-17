@@ -7,29 +7,67 @@ import re
 import time
 from base64 import standard_b64decode
 from collections import defaultdict
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from email.utils import parsedate_to_datetime
 from html import unescape
-from itertools import repeat, chain
+from itertools import chain, repeat
 from pathlib import Path
 from queue import Queue
-from threading import Thread, Lock, current_thread
-from typing import Optional, Dict, List, Any, cast, Union, Iterable, DefaultDict, Tuple
+from threading import Lock, Thread, current_thread
+from typing import Any, cast
 from urllib.parse import urlparse
 
-from requests import Session, Response
+from requests import Response, Session
 from requests.adapters import HTTPAdapter
 from requests.exceptions import InvalidSchema
 
 from isisdl.backend.crypt import get_credentials
-from isisdl.backend.status import StatusOptions, DownloadStatus, RequestHelperStatus
-from isisdl.settings import download_timeout, download_timeout_multiplier, download_static_sleep_time, num_tries_download, status_time, perc_diff_for_checksum, error_text, extern_ignore, \
-    log_file_location, datetime_str, regex_is_isis_document, token_queue_download_refresh_rate, download_chunk_size, download_progress_bar_resolution, bandwidth_download_files_mavg_perc
-from isisdl.settings import enable_multithread, discover_num_threads, is_windows, is_macos, is_testing, testing_bad_urls, url_finder, isis_ignore
-from isisdl.utils import User, path, sanitize_name, args, on_kill, database_helper, config, generate_error_message, hard_exit, parse_google_drive_url, get_url_from_gdrive_confirmation, \
-    DownloadThrottler, MediaType, HumanBytes, normalize_url
-from isisdl.utils import calculate_local_checksum
+from isisdl.backend.status import DownloadStatus, RequestHelperStatus, StatusOptions
+from isisdl.settings import (
+    bandwidth_download_files_mavg_perc,
+    datetime_str,
+    discover_num_threads,
+    download_chunk_size,
+    download_progress_bar_resolution,
+    download_static_sleep_time,
+    download_timeout,
+    download_timeout_multiplier,
+    enable_multithread,
+    error_text,
+    extern_ignore,
+    is_macos,
+    is_testing,
+    is_windows,
+    isis_ignore,
+    log_file_location,
+    num_tries_download,
+    perc_diff_for_checksum,
+    regex_is_isis_document,
+    status_time,
+    testing_bad_urls,
+    token_queue_download_refresh_rate,
+    url_finder,
+)
+from isisdl.utils import (
+    DownloadThrottler,
+    HumanBytes,
+    MediaType,
+    User,
+    args,
+    calculate_local_checksum,
+    config,
+    database_helper,
+    generate_error_message,
+    get_url_from_gdrive_confirmation,
+    hard_exit,
+    normalize_url,
+    on_kill,
+    parse_google_drive_url,
+    path,
+    sanitize_name,
+)
 from isisdl.version import __version__
 
 
@@ -50,7 +88,7 @@ class SessionWithKey(Session):
         self.mount("https://", HTTPAdapter(pool_maxsize=discover_num_threads // 2, pool_block=False))
 
     @classmethod
-    def from_scratch(cls, user: User) -> Optional[SessionWithKey]:
+    def from_scratch(cls, user: User) -> SessionWithKey | None:
         try:
             s = cls("", "")
             s.headers.update({"User-Agent": "isisdl (Python Requests)"})
@@ -130,7 +168,7 @@ class SessionWithKey(Session):
             generate_error_message(ex)
 
     @staticmethod
-    def _timeouter(func: Any, url: str, *args: Iterable[Any], **kwargs: Dict[Any, Any]) -> Any:
+    def _timeouter(func: Any, url: str, *args: Iterable[Any], **kwargs: dict[Any, Any]) -> Any:
         if "tubcloud.tu-berlin.de" in url:
             # The tubcloud is *really* slow
             _download_timeout = 20
@@ -146,16 +184,16 @@ class SessionWithKey(Session):
                 time.sleep(download_static_sleep_time)
                 i += 1
 
-    def get_(self, url: str, *args: Any, **kwargs: Any) -> Optional[Response]:
-        return cast(Optional[Response], self._timeouter(super().get, url, *args, **kwargs))
+    def get_(self, url: str, *args: Any, **kwargs: Any) -> Response | None:
+        return cast(Response | None, self._timeouter(super().get, url, *args, **kwargs))
 
-    def post_(self, url: str, *args: Any, **kwargs: Any) -> Optional[Response]:
-        return cast(Optional[Response], self._timeouter(super().post, url, *args, **kwargs))
+    def post_(self, url: str, *args: Any, **kwargs: Any) -> Response | None:
+        return cast(Response | None, self._timeouter(super().post, url, *args, **kwargs))
 
-    def head_(self, url: str, *args: Any, **kwargs: Any) -> Optional[Response]:
-        return cast(Optional[Response], self._timeouter(super().head, url, *args, **kwargs))
+    def head_(self, url: str, *args: Any, **kwargs: Any) -> Response | None:
+        return cast(Response | None, self._timeouter(super().head, url, *args, **kwargs))
 
-    def token_params(self, url: str) -> Dict[str, str]:
+    def token_params(self, url: str) -> dict[str, str]:
         # The token grants full API access, so never hand it to third-party hosts
         if urlparse(url).hostname == "isis.tu-berlin.de":
             return {"token": self.token}
@@ -171,9 +209,9 @@ class SessionWithKey(Session):
 
 class PreMediaContainer:
     url: str
-    _name: Optional[str]
-    time: Optional[int]
-    size: Optional[int]
+    _name: str | None
+    time: int | None
+    size: int | None
     course: Course
     media_type: MediaType
     is_cached: bool
@@ -181,7 +219,7 @@ class PreMediaContainer:
 
     __slots__ = tuple(__annotations__)
 
-    def __init__(self, url: str, course: Course, media_type: MediaType, name: Optional[str] = None, relative_location: Optional[str] = None, size: Optional[int] = None, time: Optional[int] = None):
+    def __init__(self, url: str, course: Course, media_type: MediaType, name: str | None = None, relative_location: str | None = None, size: int | None = None, time: int | None = None):
         relative_location = (relative_location or media_type.dir_name).strip("/")
         if config.make_subdirs is False:
             relative_location = ""
@@ -192,7 +230,7 @@ class PreMediaContainer:
         self.size = size
         self.course = course
         self.media_type = media_type
-        self.is_cached = not (database_helper.know_url(url, course.course_id) is True)
+        self.is_cached = database_helper.know_url(url, course.course_id) is not True
         self.parent_path = course.path(sanitize_name(relative_location, True))
         self.parent_path.mkdir(exist_ok=True)
 
@@ -216,9 +254,9 @@ class MediaContainer:
     course: Course
     media_type: MediaType
     size: int
-    _links: List[MediaContainer]
-    checksum: Optional[str]
-    current_size: Optional[int]
+    _links: list[MediaContainer]
+    checksum: str | None
+    current_size: int | None
     _stop: bool
     _done: bool
     _newly_downloaded: bool
@@ -227,7 +265,7 @@ class MediaContainer:
     __slots__ = tuple(__annotations__)
 
     def __init__(self, _name: str, url: str, download_url: str, path: Path, time: int, course: Course, media_type: MediaType, size: int,
-                 checksum: Optional[str] = None, _links: Optional[List[MediaContainer]] = None,
+                 checksum: str | None = None, _links: list[MediaContainer] | None = None,
                  _newly_downloaded: bool = False, _newly_discovered: bool = False) -> None:
         self._name = _name
         self.url = url
@@ -246,7 +284,7 @@ class MediaContainer:
         self._newly_discovered = _newly_discovered
 
     @classmethod
-    def from_dump(cls, url: str, course: Course) -> Union[bool, MediaContainer]:
+    def from_dump(cls, url: str, course: Course) -> bool | MediaContainer:
         """
         The `bool` return value indicates if the container should be downloaded.
         """
@@ -273,8 +311,8 @@ class MediaContainer:
         return container
 
     @classmethod
-    def from_pre_container(cls, container: PreMediaContainer, session: SessionWithKey, status: Optional[RequestHelperStatus] = None) -> Optional[MediaContainer]:
-        con: Optional[Response] = None
+    def from_pre_container(cls, container: PreMediaContainer, session: SessionWithKey, status: RequestHelperStatus | None = None) -> MediaContainer | None:
+        con: Response | None = None
         try:
             if is_testing and container.url in testing_bad_urls:
                 return None
@@ -297,7 +335,7 @@ class MediaContainer:
                     database_helper.add_bad_url(container.url)
                     return None
 
-                temp_url = "https://drive.google.com/uc?id={id}".format(id=drive_id)
+                temp_url = f"https://drive.google.com/uc?id={drive_id}"
 
                 try:
                     con = session.get_(temp_url, stream=True)
@@ -650,7 +688,7 @@ class Course:
         self.course_id = course_id
 
     @classmethod
-    def from_dict(cls, info: Dict[str, Any]) -> Course:
+    def from_dict(cls, info: dict[str, Any]) -> Course:
         displayname = cast(str, info["displayname"])
         _name = cast(str, info["shortname"] or info["displayname"])
         id = cast(int, info["id"])
@@ -675,20 +713,20 @@ class Course:
                 for item in MediaType.list_dirs():
                     os.makedirs(self.path(item), exist_ok=True)
 
-    def download_documents(self, helper: RequestHelper) -> List[PreMediaContainer]:
+    def download_documents(self, helper: RequestHelper) -> list[PreMediaContainer]:
         content = helper.post_REST("core_course_get_contents", {"courseid": self.course_id})
         if content is None or isinstance(content, dict) and "exception" in content:
             return []
 
-        content = cast(List[Dict[str, Any]], content)
-        all_content: List[PreMediaContainer] = []
+        content = cast(list[dict[str, Any]], content)
+        all_content: list[PreMediaContainer] = []
         parsed_url_ids = set()
 
         for week in content:
             if "modules" not in week:
                 continue
 
-            module: Dict[str, Any]
+            module: dict[str, Any]
             for module in week["modules"]:
                 parsed_url_ids.add(str(module["id"]))
 
@@ -752,7 +790,7 @@ class Course:
         if config.whitelist is not None and config.blacklist is not None:
             return self.course_id in config.whitelist and self.course_id not in config.blacklist
 
-        assert False
+        raise AssertionError()
 
     def __str__(self) -> str:
         return self.name
@@ -782,15 +820,15 @@ class Course:
 class RequestHelper:
     user: User
     session: SessionWithKey
-    courses: List[Course]
-    _courses: List[Course]
-    _meta_info: Dict[str, str]
-    course_id_mapping: Dict[int, Course] = {}
-    _instance: Optional[RequestHelper] = None
+    courses: list[Course]
+    _courses: list[Course]
+    _meta_info: dict[str, str]
+    course_id_mapping: dict[int, Course] = {}
+    _instance: RequestHelper | None = None
     _instance_init: bool = False
     _lock = Lock()
 
-    def __init__(self, user: User, status: Optional[RequestHelperStatus] = None):
+    def __init__(self, user: User, status: RequestHelperStatus | None = None):
         if self._instance_init:
             return
 
@@ -813,12 +851,12 @@ class RequestHelper:
             print(f"{error_text} Retrieving your ISIS user info failed. Bailing out!")
             hard_exit(1)
 
-        self._meta_info = cast(Dict[str, str], meta_info)
+        self._meta_info = cast(dict[str, str], meta_info)
         self.get_courses()
 
         RequestHelper._instance_init = True
 
-    def __new__(cls, user: User, status: Optional[RequestHelperStatus] = None) -> RequestHelper:
+    def __new__(cls, user: User, status: RequestHelperStatus | None = None) -> RequestHelper:
         if RequestHelper._instance is None:
             RequestHelper._instance = super().__new__(cls)
 
@@ -830,7 +868,7 @@ class RequestHelper:
             print(f"{error_text} Retrieving the courses failed. Bailing out!")
             hard_exit(1)
 
-        courses = cast(List[Dict[str, str]], _courses)
+        courses = cast(list[dict[str, str]], _courses)
         self.courses = []
         self._courses = []
 
@@ -849,7 +887,7 @@ class RequestHelper:
         for course in self.courses:
             course.make_directories()
 
-    def post_REST(self, function: str, data: Optional[Dict[str, Any]] = None, params: Optional[Dict[str, Any]] = None, use_timeout: bool = True) -> Optional[Any]:
+    def post_REST(self, function: str, data: dict[str, Any] | None = None, params: dict[str, Any] | None = None, use_timeout: bool = True) -> Any | None:
         data = data or {}
 
         data.update({
@@ -876,14 +914,14 @@ class RequestHelper:
         return response.json()
 
     @staticmethod
-    def analyze_most_common_urls(pre_containers: List[PreMediaContainer]) -> None:
-        urls: DefaultDict[Optional[str], int] = defaultdict(int)
+    def analyze_most_common_urls(pre_containers: list[PreMediaContainer]) -> None:
+        urls: defaultdict[str | None, int] = defaultdict(int)
         for container in pre_containers:
             urls[urlparse(container.url).hostname] += 1
 
         pass
 
-    def download_content(self, status: Optional[RequestHelperStatus] = None) -> Dict[MediaType, List[MediaContainer]]:
+    def download_content(self, status: RequestHelperStatus | None = None) -> dict[MediaType, list[MediaContainer]]:
         if status is not None:
             status.set_total(len(self.courses))
 
@@ -925,21 +963,21 @@ class RequestHelper:
             _containers = [MediaContainer.from_pre_container(pre_container, self.session, None) for pre_container in pre_containers]
 
         containers = check_for_conflicts_in_files([item for item in _containers if item is not None])
-        mapping: Dict[MediaType, List[MediaContainer]] = {typ: [] for typ in MediaType}
+        mapping: dict[MediaType, list[MediaContainer]] = {typ: [] for typ in MediaType}
 
         for container in containers:
             mapping[container.media_type].append(container)
 
         return {typ: sorted(item, key=lambda x: x.time, reverse=True) for typ, item in mapping.items()}
 
-    def _download_mod_assign(self, _: Any = None) -> List[PreMediaContainer]:
+    def _download_mod_assign(self, _: Any = None) -> list[PreMediaContainer]:
         try:
             all_content = []
             _assignments = self.post_REST("mod_assign_get_assignments", use_timeout=False)
             if _assignments is None:
                 return []
 
-            assignments: Dict[str, Any] = _assignments
+            assignments: dict[str, Any] = _assignments
 
             allowed_ids = {item.course_id for item in self.courses}
             for _course in assignments["courses"]:
@@ -963,7 +1001,7 @@ class RequestHelper:
             with self._lock:
                 generate_error_message(ex)
 
-    def _download_videos(self, _: Any) -> List[PreMediaContainer]:
+    def _download_videos(self, _: Any) -> list[PreMediaContainer]:
         try:
             if config.download_videos is False:
                 return []
@@ -982,7 +1020,7 @@ class RequestHelper:
                 return []
 
             res = []
-            for course, video in zip(self.courses, videos_res.json()):
+            for course, video in zip(self.courses, videos_res.json(), strict=False):
                 if video["error"]:
                     continue
                 assert course.course_id == video["data"]["courseid"]
@@ -991,7 +1029,7 @@ class RequestHelper:
                 video_urls = [item["url"] for item in videos_json]
                 video_names = [item["title"].strip() + item["fileext"] for item in videos_json]
 
-                res.extend([PreMediaContainer(url, course, MediaType.video, name) for url, name in zip(video_urls, video_names)])
+                res.extend([PreMediaContainer(url, course, MediaType.video, name) for url, name in zip(video_urls, video_names, strict=False)])
 
             return res
 
@@ -999,7 +1037,7 @@ class RequestHelper:
             with self._lock:
                 generate_error_message(ex)
 
-    def _download_documents(self, course: Course, status: Optional[RequestHelperStatus] = None) -> List[PreMediaContainer]:
+    def _download_documents(self, course: Course, status: RequestHelperStatus | None = None) -> list[PreMediaContainer]:
         try:
             return course.download_documents(self)
 
@@ -1012,10 +1050,10 @@ class RequestHelper:
                 status.done()
 
 
-def check_for_conflicts_in_files(files: List[MediaContainer]) -> List[MediaContainer]:
+def check_for_conflicts_in_files(files: list[MediaContainer]) -> list[MediaContainer]:
     # TODO: Check for case insensitive filesystem and implement the fix here
-    final_list: List[MediaContainer] = []
-    new_files: List[MediaContainer] = []
+    final_list: list[MediaContainer] = []
+    new_files: list[MediaContainer] = []
 
     file: MediaContainer
     for file in files:
@@ -1027,7 +1065,7 @@ def check_for_conflicts_in_files(files: List[MediaContainer]) -> List[MediaConta
     files = new_files
 
     # Now check for files with the same size in each course
-    hard_link_conflicts: DefaultDict[str, List[MediaContainer]] = defaultdict(list)
+    hard_link_conflicts: defaultdict[str, list[MediaContainer]] = defaultdict(list)
 
     for file in new_files:
         hard_link_conflicts[f"{file.course.course_id} {file._name} {file.size}"].append(file)
@@ -1049,12 +1087,12 @@ def check_for_conflicts_in_files(files: List[MediaContainer]) -> List[MediaConta
 
     files = new_files
 
-    conflicts: DefaultDict[Path, List[MediaContainer]] = defaultdict(list)
+    conflicts: defaultdict[Path, list[MediaContainer]] = defaultdict(list)
     for file in set(files):
         conflicts[file.path].append(file)
 
-    remaining: List[MediaContainer] = []
-    for typ, conflict in conflicts.items():
+    remaining: list[MediaContainer] = []
+    for _typ, conflict in conflicts.items():
         conflict.sort(key=lambda x: x.time)
 
         if len(conflict) == 1:
@@ -1098,7 +1136,7 @@ def check_for_conflicts_in_files(files: List[MediaContainer]) -> List[MediaConta
 
 class Downloader(Thread):
     q: Queue[MediaContainer]
-    ret_q: Queue[Tuple[int, bool]]
+    ret_q: Queue[tuple[int, bool]]
     thread_id: int
     status: DownloadStatus
     throttler: DownloadThrottler
@@ -1107,7 +1145,7 @@ class Downloader(Thread):
     is_downloading: bool = False
     _lock = Lock()
 
-    def __init__(self, q: Queue[MediaContainer], ret_q: Queue[Tuple[int, bool]], thread_id: int, status: DownloadStatus, throttler: DownloadThrottler, session: SessionWithKey):
+    def __init__(self, q: Queue[MediaContainer], ret_q: Queue[tuple[int, bool]], thread_id: int, status: DownloadStatus, throttler: DownloadThrottler, session: SessionWithKey):
         self.q = q
         self.ret_q = ret_q
         self.thread_id = thread_id
@@ -1136,7 +1174,7 @@ class Downloader(Thread):
 
 
 class CourseDownloader:
-    containers: Dict[MediaType, List[MediaContainer]] = {}
+    containers: dict[MediaType, list[MediaContainer]] = {}
     _did_message: bool = False
 
     def start(self) -> None:
@@ -1185,7 +1223,7 @@ class CourseDownloader:
         self.message_what_did_i_do(collapsed_containers)
 
     @staticmethod
-    def message_what_did_i_do(collapsed_containers: List[MediaContainer]) -> None:
+    def message_what_did_i_do(collapsed_containers: list[MediaContainer]) -> None:
         if CourseDownloader._did_message:
             return
 
@@ -1229,17 +1267,17 @@ Newly discovered files:
         except OSError:
             pass
 
-    def stream_files(self, files: Dict[MediaType, List[MediaContainer]], throttler: DownloadThrottler, status: DownloadStatus, session: SessionWithKey) -> None:
+    def stream_files(self, files: dict[MediaType, list[MediaContainer]], throttler: DownloadThrottler, status: DownloadStatus, session: SessionWithKey) -> None:
         if is_windows or is_macos:
             return
 
         import pyinotify  # type:ignore[import]
 
         class EventHandler(pyinotify.ProcessEvent):  # type: ignore[misc]
-            def __init__(self, files: List[MediaContainer], throttler: DownloadThrottler, session: SessionWithKey, **kwargs: Any):
+            def __init__(self, files: list[MediaContainer], throttler: DownloadThrottler, session: SessionWithKey, **kwargs: Any):
                 self.session = session
                 self.throttler = throttler
-                self.files: Dict[Path, MediaContainer] = {file.path: file for file in files}
+                self.files: dict[Path, MediaContainer] = {file.path: file for file in files}
 
                 super().__init__(**kwargs)
 
@@ -1267,7 +1305,7 @@ Newly discovered files:
 
         notifier.loop()
 
-    def download_files(self, files: Dict[MediaType, List[MediaContainer]], throttler: DownloadThrottler, session: SessionWithKey, status: DownloadStatus) -> None:
+    def download_files(self, files: dict[MediaType, list[MediaContainer]], throttler: DownloadThrottler, session: SessionWithKey, status: DownloadStatus) -> None:
         # TODO: Dynamic calculation of num threads such that optimal Internet Usage is achieved
         exception_lock = Lock()
 
@@ -1288,8 +1326,8 @@ Newly discovered files:
                     generate_error_message(ex)
 
         # TODO: Refactor this into a `sorted` expression with file.should_download as key.
-        first_files: List[MediaContainer] = []
-        second_files: List[MediaContainer] = []
+        first_files: list[MediaContainer] = []
+        second_files: list[MediaContainer] = []
 
         for _files in files.values():
             for file in _files:
@@ -1305,7 +1343,7 @@ Newly discovered files:
             for file in first_files + second_files:
                 download(file)
 
-    def _download_files(self, files: Dict[MediaType, List[MediaContainer]], throttler: DownloadThrottler, session: SessionWithKey, status: DownloadStatus) -> None:
+    def _download_files(self, files: dict[MediaType, list[MediaContainer]], throttler: DownloadThrottler, session: SessionWithKey, status: DownloadStatus) -> None:
 
         # The threads only have to be re-filled once there is an item in ret_q.
         # → The entire process could be blocking instead of active waiting
@@ -1323,7 +1361,7 @@ Newly discovered files:
         files_to_download = files[MediaType.video]
         files_to_download.sort(key=lambda it: it.should_download)
 
-        ret_q: Queue[Tuple[int, bool]] = Queue()
+        ret_q: Queue[tuple[int, bool]] = Queue()
 
         if enable_multithread:
             threads = [Downloader(Queue(), ret_q, i, status, throttler, session) for i in range(args.max_num_threads)]
@@ -1337,14 +1375,11 @@ Newly discovered files:
 
         num_threads_downloading = i + 1
 
-        def eval_spawn_next_thread() -> Optional[bool]:
+        def eval_spawn_next_thread() -> bool | None:
             # TODO
             # 2. Predict in which direction to 'jump'
 
-            num_times_counted
-            bandwidths
-
-            weights: Dict[Optional[bool], float] = {False: 0.0, True: 0.0, None: 0.0}
+            weights: dict[bool | None, float] = {False: 0.0, True: 0.0, None: 0.0}
 
             # Score metric consisting of
             #   - number of times already sampled
@@ -1364,8 +1399,8 @@ Newly discovered files:
             choice = random.choices(list(weights.keys()), list(weights.values()))
             return choice[0]
 
-        bandwidths: Dict[int, float] = {}
-        num_times_counted: Dict[int, int] = {}
+        bandwidths: dict[int, float] = {}
+        num_times_counted: dict[int, int] = {}
         time_last_measurement = time.perf_counter()
 
         while files_to_download:

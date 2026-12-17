@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import atexit
-import colorama
 import enum
 import json
 import os
@@ -18,29 +17,65 @@ import sys
 import time
 import traceback
 from collections import defaultdict
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from functools import wraps
 from itertools import repeat
 from pathlib import Path
-from queue import PriorityQueue, Queue, Full, Empty
+from queue import Empty, Full, PriorityQueue, Queue
 from threading import Thread
-from typing import Callable, List, Tuple, Dict, Any, Set, cast, Iterable, NoReturn, TYPE_CHECKING, DefaultDict
-from typing import Optional, Union
-from urllib.parse import unquote, parse_qs, urlparse
+from typing import TYPE_CHECKING, Any, NoReturn, cast
+from urllib.parse import parse_qs, unquote, urlparse
+
+import colorama
 
 from isisdl import settings
 from isisdl.backend.database_helper import DatabaseHelper
-from isisdl.settings import download_chunk_size, token_queue_download_refresh_rate, forbidden_chars, replace_dot_at_end_of_dir_name, force_filesystem, log_file_location, \
-    source_code_location
-from isisdl.settings import working_dir_location, is_windows, checksum_algorithm, checksum_num_bytes, example_config_file_location, config_dir_location, database_file_location, status_time, \
-    discover_num_threads, status_progress_bar_resolution, download_progress_bar_resolution, config_file_location, is_first_time, is_autorun, parse_config_file, lock_file_location, \
-    enable_lock, error_directory_location, systemd_dir_location, master_password, is_testing, systemd_timer_file_location, systemd_service_file_location, export_config_file_location, \
-    python_executable, is_static, enable_multithread, subscribe_num_threads, subscribed_courses_file_location, error_text, token_queue_refresh_rate
+from isisdl.settings import (
+    checksum_algorithm,
+    checksum_num_bytes,
+    config_dir_location,
+    config_file_location,
+    database_file_location,
+    discover_num_threads,
+    download_chunk_size,
+    download_progress_bar_resolution,
+    enable_lock,
+    enable_multithread,
+    error_directory_location,
+    error_text,
+    example_config_file_location,
+    export_config_file_location,
+    forbidden_chars,
+    force_filesystem,
+    is_autorun,
+    is_first_time,
+    is_static,
+    is_testing,
+    is_windows,
+    lock_file_location,
+    log_file_location,
+    master_password,
+    parse_config_file,
+    python_executable,
+    replace_dot_at_end_of_dir_name,
+    source_code_location,
+    status_progress_bar_resolution,
+    status_time,
+    subscribe_num_threads,
+    subscribed_courses_file_location,
+    systemd_dir_location,
+    systemd_service_file_location,
+    systemd_timer_file_location,
+    token_queue_download_refresh_rate,
+    token_queue_refresh_rate,
+    working_dir_location,
+)
 
 if TYPE_CHECKING:
-    from isisdl.backend.status import Status
     from isisdl.backend.request_helper import RequestHelper
+    from isisdl.backend.status import Status
 
 
 def get_args() -> argparse.Namespace:
@@ -82,29 +117,29 @@ removed_config_keys = {"update_policy", "telemetry_policy", "video_size_discover
 
 
 class Config:
-    password_encrypted: Optional[bool]
-    username: Optional[str]
-    password: Optional[str]
+    password_encrypted: bool | None
+    username: str | None
+    password: str | None
 
-    whitelist: Optional[List[int]]
-    blacklist: Optional[List[int]]
-    renamed_courses: Optional[Dict[int, str]]
+    whitelist: list[int] | None
+    blacklist: list[int] | None
+    renamed_courses: dict[int, str] | None
     make_subdirs: bool
     follow_links: bool
 
     download_videos: bool
     filename_replacing: bool
     timer_enable: bool
-    throttle_rate: Optional[int]
-    throttle_rate_autorun: Optional[int]
+    throttle_rate: int | None
+    throttle_rate_autorun: int | None
     database_version: int
     absolute_path_filename: bool
 
-    auto_subscribed_courses: Optional[List[int]]
+    auto_subscribed_courses: list[int] | None
 
     __slots__ = tuple(__annotations__)
 
-    default_config: Dict[str, Union[bool, str, int, None, Dict[int, str]]] = {
+    default_config: dict[str, bool | str | int | None | dict[int, str]] = {
         "password_encrypted": False,
         "username": None,
         "password": None,
@@ -126,18 +161,18 @@ class Config:
         "auto_subscribed_courses": None,
     }
 
-    state: Dict[str, Union[bool, str, int, None, Dict[int, str]]] = {k: None for k in default_config}  # The state to consider after defaults, config files etc.
-    _stored: Dict[str, Union[bool, str, int, None, Dict[int, str]]] = {}  # Values the user has actively stored in the config wizard (no config file)
-    _backup: Dict[str, Union[bool, str, int, None, Dict[int, str]]] = {}  # Extra backup to maintain for tests
+    state: dict[str, bool | str | int | None | dict[int, str]] = {k: None for k in default_config}  # The state to consider after defaults, config files etc.
+    _stored: dict[str, bool | str | int | None | dict[int, str]] = {}  # Values the user has actively stored in the config wizard (no config file)
+    _backup: dict[str, bool | str | int | None | dict[int, str]] = {}  # Extra backup to maintain for tests
     _in_backup: bool = False
 
-    def __init__(self, _prev_config: Optional[Dict[str, Any]] = None) -> None:
+    def __init__(self, _prev_config: dict[str, Any] | None = None) -> None:
         config_file_data = parse_config_file()
         stored_config = database_helper.get_config()
         prev_config = _prev_config or {}
 
         # Filter out keys for settings
-        for k, v in list(config_file_data.items()):
+        for k, _v in list(config_file_data.items()):
             if k in settings.__dict__:
                 del config_file_data[k]
 
@@ -181,7 +216,7 @@ class Config:
         for name in self.__slots__:
             super().__setattr__(name, Config.state[name])
 
-    def __setattr__(self, key: str, value: Union[bool, str, int, None, Dict[int, str]]) -> None:
+    def __setattr__(self, key: str, value: bool | str | int | None | dict[int, str]) -> None:
         super().__setattr__(key, value)
         if not self._in_backup:
             Config.state[key] = value
@@ -220,10 +255,10 @@ class Config:
         return Config.default_config[attr]
 
     @staticmethod
-    def user(attr: str) -> Optional[Any]:
+    def user(attr: str) -> Any | None:
         return Config._stored.get(attr, None)
 
-    def to_dict(self) -> Dict[str, Union[bool, str, int, None, Dict[int, str]]]:
+    def to_dict(self) -> dict[str, bool | str | int | None | dict[int, str]]:
         return {name: getattr(self, name) for name in self.__slots__}
 
     def start_backup(self) -> None:
@@ -236,7 +271,7 @@ class Config:
             super().__setattr__(name, self._backup[name])
 
 
-def encode_yaml(st: Union[bool, str, int, None, Dict[int, str]]) -> str:
+def encode_yaml(st: bool | str | int | None | dict[int, str]) -> str:
     if st is None:
         return "null"
     elif st is True:
@@ -247,9 +282,9 @@ def encode_yaml(st: Union[bool, str, int, None, Dict[int, str]]) -> str:
 
 
 def generate_config_str(
-    working_dir_location: str, database_file_location: str, master_password: str, filename_replacing: bool, download_videos: bool, whitelist: Optional[List[int]], blacklist: Optional[List[int]],
-    throttle_rate: Optional[int], throttle_rate_autorun: Optional[int], status_time: float, discover_num_threads: int,
-    status_progress_bar_resolution: int, download_progress_bar_resolution: int, force_filesystem: Optional[str], make_subdirs: bool, follow_links: bool, absolute_path_filename: bool
+    working_dir_location: str, database_file_location: str, master_password: str, filename_replacing: bool, download_videos: bool, whitelist: list[int] | None, blacklist: list[int] | None,
+    throttle_rate: int | None, throttle_rate_autorun: int | None, status_time: float, discover_num_threads: int,
+    status_progress_bar_resolution: int, download_progress_bar_resolution: int, force_filesystem: str | None, make_subdirs: bool, follow_links: bool, absolute_path_filename: bool
 ) -> str:
     return f"""---
 
@@ -439,7 +474,7 @@ Please confirm that this is okay. [y/n]""")
     helper = RequestHelper(get_credentials(["peanuts"]))
 
     def migrate_1_to_2() -> None:
-        course_name_counts: DefaultDict[str, int] = defaultdict(int)
+        course_name_counts: defaultdict[str, int] = defaultdict(int)
         for course in helper._courses:
             course_name_counts[course.displayname] += 1
 
@@ -476,7 +511,7 @@ Please confirm that this is okay. [y/n]""")
     return True
 
 
-def parse_google_drive_url(url: str) -> Optional[str]:
+def parse_google_drive_url(url: str) -> str | None:
     """
     Copied from https://github.com/wkentaro/gdown
 
@@ -503,7 +538,7 @@ def parse_google_drive_url(url: str) -> Optional[str]:
     return drive_id
 
 
-def get_url_from_gdrive_confirmation(contents: str) -> Optional[str]:
+def get_url_from_gdrive_confirmation(contents: str) -> str | None:
     """
     Copied from https://github.com/wkentaro/gdown
     """
@@ -536,8 +571,8 @@ def get_url_from_gdrive_confirmation(contents: str) -> Optional[str]:
     return url
 
 
-def run_cmd_with_error(args: List[str]) -> None:
-    result = subprocess.run(args, stderr=subprocess.PIPE, stdout=subprocess.PIPE)
+def run_cmd_with_error(args: list[str]) -> None:
+    result = subprocess.run(args, capture_output=True)
 
     if result.returncode:
         print(error_text)
@@ -546,7 +581,7 @@ def run_cmd_with_error(args: List[str]) -> None:
         input()
 
 
-def do_ffprobe(file: Path) -> Optional[Dict[str, Any]]:
+def do_ffprobe(file: Path) -> dict[str, Any] | None:
     # This function is copied and adapted from ffmpeg-python: https://github.com/kkroening/ffmpeg-python
     args = ["ffprobe", "-show_format", "-show_streams", "-of", "json", "-show_data_hash", "sha256", "-i", str(file)]
 
@@ -555,10 +590,10 @@ def do_ffprobe(file: Path) -> Optional[Dict[str, Any]]:
     if p.returncode != 0:
         return None
 
-    return cast(Dict[str, Any], json.loads(out.decode('utf-8')))
+    return cast(dict[str, Any], json.loads(out.decode('utf-8')))
 
 
-def is_h265(file: Path) -> Optional[bool]:
+def is_h265(file: Path) -> bool | None:
     probe = do_ffprobe(file)
     if probe is None:
         return None
@@ -697,7 +732,7 @@ def sanitize_name(name: str, is_dir: bool) -> str:
     return final_str.encode()[:255].decode()
 
 
-def get_input(allowed: Set[str]) -> str:
+def get_input(allowed: set[str]) -> str:
     while True:
         choice = input()
         if choice in allowed:
@@ -709,10 +744,10 @@ def get_input(allowed: Set[str]) -> str:
 
 
 class OnKill:
-    _funcs: PriorityQueue[Tuple[int, Callable[[], None]]] = PriorityQueue()
+    _funcs: PriorityQueue[tuple[int, Callable[[], None]]] = PriorityQueue()
     _min_priority = 0
     _already_killed = False
-    _pids_to_kill: List[int] = []
+    _pids_to_kill: list[int] = []
 
     def __init__(self) -> None:
         signal.signal(signal.SIGINT, OnKill.exit)
@@ -728,7 +763,7 @@ class OnKill:
             signal.signal(signal.SIGHUP, OnKill.exit)
 
     @staticmethod
-    def add(func: Any, priority: Optional[int] = None) -> None:
+    def add(func: Any, priority: int | None = None) -> None:
         if priority is None:
             # Generate a new priority → max priority
             priority = OnKill._min_priority - 1
@@ -739,7 +774,7 @@ class OnKill:
 
     @staticmethod
     @atexit.register
-    def exit(sig: Optional[int] = None, frame: Any = None) -> None:
+    def exit(sig: int | None = None, frame: Any = None) -> None:
         if sig is None:
             OnKill.do_funcs()
             return
@@ -773,7 +808,7 @@ class OnKill:
         OnKill._pids_to_kill.append(pid)
 
 
-def on_kill(priority: Optional[int] = None) -> Callable[[Any], Any]:
+def on_kill(priority: int | None = None) -> Callable[[Any], Any]:
     def decorator(function: Any) -> Any:
         # Expects the method to have *no* args
         @wraps(function)
@@ -847,7 +882,7 @@ class User:
         self.password = password
 
     @staticmethod
-    def sanitize_name(name: Optional[str]) -> Optional[str]:
+    def sanitize_name(name: str | None) -> str | None:
         if name is None:
             return None
 
@@ -895,7 +930,7 @@ def compare_download_diff() -> None:
         status.add(file.stat().st_size)
         return checksum
 
-    def calc_checksums(p: Path, extra_forbidden_paths: Set[Path]) -> Dict[str, Path]:
+    def calc_checksums(p: Path, extra_forbidden_paths: set[Path]) -> dict[str, Path]:
         files = list(p.rglob("*"))
         total_file_size = sum(it.stat().st_size for it in files)
 
@@ -903,7 +938,7 @@ def compare_download_diff() -> None:
             if enable_multithread:
                 with ThreadPoolExecutor(os.cpu_count()) as ex:
                     checksums = list(ex.map(calc_checksum, filter(lambda it: not it.is_dir() and it not in extra_forbidden_paths, files), repeat(status)))
-                    return {checksum: file for file, checksum in zip(filter(lambda it: not it.is_dir() and it not in extra_forbidden_paths, files), checksums)}
+                    return {checksum: file for file, checksum in zip(filter(lambda it: not it.is_dir() and it not in extra_forbidden_paths, files), checksums, strict=False)}
             else:
                 return {calc_checksum(file, status): file for file in filter(lambda it: not it.is_dir() and it not in extra_forbidden_paths, files)}
 
@@ -933,8 +968,8 @@ def compare_download_diff() -> None:
 
 
 def subscribe_to_all_courses() -> None:
-    from isisdl.backend.request_helper import RequestHelper
     from isisdl.backend.crypt import get_credentials
+    from isisdl.backend.request_helper import RequestHelper
     from isisdl.backend.status import Status
 
     # TODO: Precalculate a list of courses that can be subscribed to.
@@ -954,7 +989,7 @@ def subscribe_to_all_courses() -> None:
 
     possible = possible[:choice]
 
-    def enrol_course(id: int, status: Status) -> Optional[int]:
+    def enrol_course(id: int, status: Status) -> int | None:
         res = helper.post_REST("enrol_self_enrol_user", {"courseid": id})
         status.done()
         if res is None or "status" not in res or res["status"] is False:
@@ -991,7 +1026,7 @@ def subscribe_to_all_courses() -> None:
           f"Make sure to backup this file. If the database is deleted and you don't have this file,\nyou will not be able to unsubscribe from the courses.")
 
 
-def check_can_unsub_from_course(course_id: int, status: Status, helper: RequestHelper) -> Optional[Tuple[int, bool]]:
+def check_can_unsub_from_course(course_id: int, status: Status, helper: RequestHelper) -> tuple[int, bool] | None:
     res = helper.session.get_("https://isis.tu-berlin.de/course/view.php", params={"id": course_id})
     if res is None:
         return None
@@ -1015,9 +1050,9 @@ def unsubscribe_from_courses() -> None:
     else:
         auto_subscribed_courses = config.auto_subscribed_courses
 
-    from isisdl.backend.request_helper import RequestHelper
     from isisdl.backend.crypt import get_credentials
-    from isisdl.backend.status import Status, RequestHelperStatus
+    from isisdl.backend.request_helper import RequestHelper
+    from isisdl.backend.status import RequestHelperStatus, Status
 
     with RequestHelperStatus() as status:
         helper = RequestHelper(get_credentials(), status)
@@ -1040,7 +1075,7 @@ def unsubscribe_from_courses() -> None:
         if _possible_ids is None or "warnings" not in _possible_ids:
             return False
 
-        possible_ids: List[Dict[str, Any]] = _possible_ids["warnings"]
+        possible_ids: list[dict[str, Any]] = _possible_ids["warnings"]
 
         res = None
         for id in possible_ids:
@@ -1060,7 +1095,7 @@ def unsubscribe_from_courses() -> None:
         else:
             fails = [unsubscribe_course(item, status) for item in auto_subscribed_courses]
 
-    now_courses = [item for fail, item in zip(fails, auto_subscribed_courses) if fail]
+    now_courses = [item for fail, item in zip(fails, auto_subscribed_courses, strict=False) if fail]
     print(f"Successfully unsubscribed from {len(auto_subscribed_courses) - len(now_courses)} courses.")
     if now_courses:
         print("There are still courses left. Please restart me!")
@@ -1087,8 +1122,8 @@ class DownloadThrottler(Thread):
     __slots__ = tuple(__annotations__)
 
     token = Token()
-    timestamps: List[float] = []
-    _streaming_loc: Optional[Path] = None
+    timestamps: list[float] = []
+    _streaming_loc: Path | None = None
 
     def __init__(self) -> None:
         self.download_queue, self.used_tokens = Queue(), Queue()
@@ -1190,7 +1225,7 @@ class MediaType(enum.Enum):
         elif self == MediaType.corrupted:
             return "corrupted file"
 
-        assert False
+        raise AssertionError()
 
     @staticmethod
     def list_dirs() -> Iterable[str]:
@@ -1200,7 +1235,7 @@ class MediaType(enum.Enum):
 # Copied and adapted from https://stackoverflow.com/a/63839503
 class HumanBytes:
     @staticmethod
-    def format(num: float) -> Tuple[float, str]:
+    def format(num: float) -> tuple[float, str]:
         """
         Human-readable formatting of bytes, using binary (powers of 1024) representation.
 
@@ -1223,7 +1258,7 @@ class HumanBytes:
         return num, unit
 
     @staticmethod
-    def format_str(num: Optional[float]) -> str:
+    def format_str(num: float | None) -> str:
         if num is None:
             return "?"
 
@@ -1231,7 +1266,7 @@ class HumanBytes:
         return f"{n:.2f} {unit}"
 
     @staticmethod
-    def format_pad(num: Optional[float]) -> str:
+    def format_pad(num: float | None) -> str:
         if num is None:
             return "   ?"
 

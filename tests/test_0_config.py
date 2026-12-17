@@ -1,14 +1,14 @@
 import random
 import string
-from typing import Any, Optional
+from typing import Any
 
 from yaml import safe_load
 
+from isisdl.backend.config import authentication_prompt, filename_prompt, throttler_prompt, whitelist_prompt
 from isisdl.backend.crypt import decryptor
 from isisdl.backend.request_helper import RequestHelper
-from isisdl.utils import config, User, export_config, startup
-from isisdl.backend.config import authentication_prompt, whitelist_prompt, filename_prompt, throttler_prompt
-from isisdl.settings import export_config_file_location, master_password, env_var_name_username, env_var_name_password, is_windows
+from isisdl.settings import env_var_name_password, env_var_name_username, export_config_file_location, is_windows, master_password
+from isisdl.utils import User, config, export_config, startup
 
 
 def generate_random_string() -> str:
@@ -17,12 +17,12 @@ def generate_random_string() -> str:
 
 
 def assert_config_expected(
-        password_encrypted: Optional[Any] = None,
-        username: Optional[Any] = None,
-        password: Optional[Any] = None,
-        filename_replacing: Optional[Any] = None,
-        throttle_rate: Optional[Any] = None,
-        throttle_rate_autorun: Optional[Any] = None,
+        password_encrypted: Any | None = None,
+        username: Any | None = None,
+        password: Any | None = None,
+        filename_replacing: Any | None = None,
+        throttle_rate: Any | None = None,
+        throttle_rate_autorun: Any | None = None,
         **_: Any) -> None:
     from isisdl.utils import config
 

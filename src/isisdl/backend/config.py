@@ -3,20 +3,19 @@ import os
 import subprocess
 from getpass import getpass
 from pathlib import Path
-from typing import List, Optional, Union, Set, Dict, Any
+from typing import Any
 
 from colorama import Style
 
 from isisdl.backend.crypt import get_credentials, store_user
 from isisdl.backend.request_helper import RequestHelper, SessionWithKey
-from isisdl.settings import is_online, error_text, forbidden_chars
-from isisdl.settings import is_windows, systemd_timer_file_location, working_dir_location
-from isisdl.utils import get_input, User, clear, config, on_kill, remove_systemd_timer, install_systemd_timer, database_helper, sanitize_name
+from isisdl.settings import error_text, forbidden_chars, is_online, is_windows, systemd_timer_file_location, working_dir_location
+from isisdl.utils import User, clear, config, database_helper, get_input, install_systemd_timer, on_kill, remove_systemd_timer, sanitize_name
 
 was_in_configuration = False
 
 
-def stored_prompt(prev: Any, allowed: Set[str]) -> None:
+def stored_prompt(prev: Any, allowed: set[str]) -> None:
     if prev is None:
         return
 
@@ -35,11 +34,11 @@ def stored_prompt(prev: Any, allowed: Set[str]) -> None:
     print()
 
 
-def bool_prompt(name: str) -> Optional[bool]:
+def bool_prompt(name: str) -> bool | None:
     # Will return None iff [s] is selected.
 
     prev = config.user(name)
-    default: Optional[bool] = config.default(name)
+    default: bool | None = config.default(name)
 
     assert default is None or isinstance(default, bool)
 
@@ -303,7 +302,7 @@ Do you want to store the password unencrypted?
         install_systemd_timer()
 
 
-def _list_prompt(is_whitelist: bool) -> Union[List[int], bool]:
+def _list_prompt(is_whitelist: bool) -> list[int] | bool:
     clear()
     check_list = config.whitelist if is_whitelist else config.blacklist
     print(f"""Do you want to {'whitelist' if is_whitelist else 'blacklist'} any of your courses?
@@ -456,7 +455,7 @@ def rename_courses_prompt() -> None:
         return
 
     last_error = ""
-    mapping: Dict[int, str] = config.renamed_courses or {}
+    mapping: dict[int, str] = config.renamed_courses or {}
     prev_mapping = mapping.copy()
     course_id_to_str = {course.course_id: course._name for course in courses}
     allowed_ids = {course.course_id for course in courses}
@@ -492,9 +491,9 @@ For example:
             print("{")
             sort = sorted(mapping.items(), key=lambda x: x[0])
             strs = [f"    {k} ({course_id_to_str[k]})" for k, _ in sort]
-            max_len = max((len(st) for st in strs))
+            max_len = max(len(st) for st in strs)
 
-            for st, (_, v) in zip(strs, sort):
+            for st, (_, v) in zip(strs, sort, strict=False):
                 print(f"{st.ljust(max_len)}  =>  {repr(v)}")
             print("}\n")
         else:
