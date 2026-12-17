@@ -5,7 +5,7 @@ import json
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
-from distutils.version import Version
+from packaging.version import Version
 from typing import List, Union, Dict, Any, Optional, Set, DefaultDict
 
 import matplotlib.pyplot as plt  # type: ignore[import]
