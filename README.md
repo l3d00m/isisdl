@@ -9,7 +9,7 @@
 
 A downloading utility for [ISIS](https://isis.tu-berlin.de/) of TU-Berlin. Download all your files and videos from ISIS.
 
-> **Fork, last maintained December 2026.** The original repository (Emily3403/isisdl) is no longer available and the
+> **Fork, version 2, last maintained December 2026.** The original repository (Emily3403/isisdl) is no longer available and the
 > last PyPI release (1.3.21) can no longer log in to ISIS. This fork is based on upstream 1.3.22, includes the login fix
 > from [Kreijstal/isisdl](https://github.com/Kreijstal/isisdl) and adds a number of bug fixes.
 
