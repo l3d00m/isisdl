@@ -10,7 +10,7 @@ from colorama import Style
 from isisdl.backend.crypt import get_credentials, store_user
 from isisdl.backend.request_helper import RequestHelper, SessionWithKey
 from isisdl.settings import is_online, error_text, forbidden_chars
-from isisdl.settings import is_windows, systemd_timer_file_location, working_dir_location, is_static
+from isisdl.settings import is_windows, systemd_timer_file_location, working_dir_location
 from isisdl.utils import get_input, User, clear, config, on_kill, remove_systemd_timer, logger, install_systemd_timer, database_helper, sanitize_name
 
 was_in_configuration = False
@@ -315,58 +315,6 @@ This system is really inconvenient for both parties and wastes a lot of time.
 If you allow it, the program `isisdl` will automatically contact a server when it can report something.
 """)
     bool_prompt("telemetry_policy")
-
-
-def update_policy_prompt() -> None:
-    clear()
-    print("""Do you want me to auto-install updates when available?
-
-The version on github is by design always more recent than the one on pip.
-It should have no stability issues since the update is only ever installed,
-if it passes all of the tests.
-
-The version on pip should be always working and with no issues.
-It is usually pushed a few days after the github release.
-""")
-
-    if is_static:
-        print("""
---- Note ---
-This is a static build of isisdl meaning the updates are infrequent, but stable.
-New releases will only be installed if there is a new, major update available.
-------------
-
-    [0] No
-
-    [1] Install the newest version from github  [default]
-
-    [2] Notify me when there is an update available
-""")
-        choice_mapping = {"": "install_github", "0": None, "1": "install_github", "2": "notify_github"}
-
-    else:
-
-        print("""
-    [0] No
-
-    [1] Install from pip  [default]
-
-    [2] Install from github
-
-    [3] Notify me when an update is available on pip
-
-    [4] Notify me when an update is available on github
-""")
-
-        choice_mapping = {"": "install_pip", "0": None, "1": "install_pip", "2": "install_github", "3": "notify_pip", "4": "notify_github"}
-
-    allowed = set(choice_mapping.keys())
-    stored_prompt(config.user("update_policy"), allowed)
-    choice = get_input(allowed)
-    if choice == "s":
-        return
-
-    config.update_policy = choice_mapping[choice]
 
 
 def _list_prompt(is_whitelist: bool) -> Union[List[int], bool]:
@@ -736,7 +684,6 @@ def init_wizard() -> None:
     was_in_configuration = True
 
     authentication_prompt()
-    update_policy_prompt()
     filename_prompt()
     full_filename_prompt()
     timer_prompt()

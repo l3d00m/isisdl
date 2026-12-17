@@ -11,7 +11,6 @@ import os
 import platform
 import random
 import re
-import requests
 import shutil
 import signal
 import stat
@@ -25,12 +24,9 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from functools import wraps
 from itertools import repeat
-from packaging import version
-from packaging.version import Version
 from pathlib import Path
 from queue import PriorityQueue, Queue, Full, Empty
 from requests import Session
-from tempfile import TemporaryDirectory
 from threading import Thread
 from typing import Callable, List, Tuple, Dict, Any, Set, cast, Iterable, NoReturn, TYPE_CHECKING, DefaultDict
 from typing import Optional, Union
@@ -71,7 +67,6 @@ def get_args() -> argparse.Namespace:
         operations.add_argument("--export-config", help=f"Exports the config to {export_config_file_location}.", action="store_true")
 
     operations.add_argument("--stream", help="Launches isisdl in streaming mode. Will watch for file accesses and download only those files.", action="store_true")
-    operations.add_argument("--update", help="Checks if an update is available and installs it.", action="store_true")
     operations.add_argument("--delete-bad-urls", help="Deletes all urls deemed to be \"bad\" - meaning there is no content.", action="store_true")
     operations.add_argument("--download-diff", help="Checks if a given directory contains more / different content than downloaded from isisdl.", type=str)
 
@@ -84,6 +79,9 @@ def get_args() -> argparse.Namespace:
         return parser.parse_args()
     except SystemExit as ex:
         os._exit(int(ex.code or 1))
+
+
+removed_config_keys = {"update_policy"}
 
 
 class Config:
@@ -102,7 +100,6 @@ class Config:
     timer_enable: bool
     throttle_rate: Optional[int]
     throttle_rate_autorun: Optional[int]
-    update_policy: Optional[str]
     telemetry_policy: bool
     database_version: int
     absolute_path_filename: bool
@@ -127,7 +124,6 @@ class Config:
         "timer_enable": True,
         "throttle_rate": None,
         "throttle_rate_autorun": None,
-        "update_policy": "install_pip",
         "telemetry_policy": True,
         "absolute_path_filename": False,
         "database_version": 2,
@@ -149,6 +145,11 @@ class Config:
         for k, v in list(config_file_data.items()):
             if k in settings.__dict__:
                 del config_file_data[k]
+
+        # Silently drop keys of removed features so old configs keep working
+        for item in [config_file_data, stored_config]:
+            for k in removed_config_keys:
+                item.pop(k, None)
 
         # Verify config keys
         global_vars, default_keys = settings.global_vars, Config.default_config.keys()
@@ -216,7 +217,6 @@ class Config:
         fail("timer_enable", bool)
         fail("throttle_rate", int, True)
         fail("throttle_rate_autorun", int, True)
-        fail("update_policy", str, True)
         fail("telemetry_policy", bool)
         fail("database_version", int)
         fail("absolute_path_filename", bool)
@@ -254,7 +254,7 @@ def encode_yaml(st: Union[bool, str, int, None, Dict[int, str]]) -> str:
 
 def generate_config_str(
     working_dir_location: str, database_file_location: str, master_password: str, filename_replacing: bool, download_videos: bool, whitelist: Optional[List[int]], blacklist: Optional[List[int]],
-    throttle_rate: Optional[int], throttle_rate_autorun: Optional[int], update_policy: Optional[str], telemetry_policy: bool, status_time: float, video_size_discover_num_threads: int,
+    throttle_rate: Optional[int], throttle_rate_autorun: Optional[int], telemetry_policy: bool, status_time: float, video_size_discover_num_threads: int,
     status_progress_bar_resolution: int, download_progress_bar_resolution: int, force_filesystem: Optional[str], make_subdirs: bool, follow_links: bool, absolute_path_filename: bool
 ) -> str:
     return f"""---
@@ -324,11 +324,6 @@ throttle_rate: {encode_yaml(throttle_rate)}
 throttle_rate_autorun: {encode_yaml(throttle_rate_autorun)}
 
 
-# How updates should be handled.
-# Possible values {{"null", "install_pip", "install_github", "notify_pip", "notify_github"}}
-update_policy: {encode_yaml(update_policy)}
-
-
 # Should telemetry data be collected?
 # Possible values {{"true", "false"}}
 telemetry_policy: {encode_yaml(telemetry_policy)}
@@ -357,7 +352,7 @@ download_progress_bar_resolution: {download_progress_bar_resolution}
 def generate_default_config_str() -> str:
     return generate_config_str(
         working_dir_location, database_file_location, master_password, Config.default("filename_replacing"), Config.default("download_videos"), Config.default("whitelist"),
-        Config.default("blacklist"), Config.default("throttle_rate"), Config.default("throttle_rate_autorun"), Config.default("update_policy"), Config.default("telemetry_policy"), status_time,
+        Config.default("blacklist"), Config.default("throttle_rate"), Config.default("throttle_rate_autorun"), Config.default("telemetry_policy"), status_time,
         discover_num_threads, status_progress_bar_resolution, download_progress_bar_resolution, force_filesystem, Config.default("make_subdirs"), Config.default("follow_links"),
         Config.default("absolute_path_filename")
     )
@@ -366,7 +361,7 @@ def generate_default_config_str() -> str:
 def generate_current_config_str() -> str:
     return generate_config_str(
         working_dir_location, database_file_location, master_password, config.filename_replacing, config.download_videos, config.whitelist, config.blacklist, config.throttle_rate,
-        config.throttle_rate_autorun, config.update_policy, config.telemetry_policy, status_time, discover_num_threads, status_progress_bar_resolution, download_progress_bar_resolution,
+        config.throttle_rate_autorun, config.telemetry_policy, status_time, discover_num_threads, status_progress_bar_resolution, download_progress_bar_resolution,
         force_filesystem, config.make_subdirs, config.follow_links, config.absolute_path_filename
     )
 
@@ -380,9 +375,6 @@ def startup() -> None:
     os.makedirs(path(), exist_ok=True)
     if os.path.exists(path(error_directory_location)) and os.listdir(path(error_directory_location)) == []:
         os.rmdir(path(error_directory_location))
-
-    if os.path.exists(python_executable + ".old"):
-        os.unlink(python_executable + ".old")
 
     if not is_windows:
         os.makedirs(path(config_dir_location), exist_ok=True)
@@ -620,132 +612,6 @@ def is_h265(file: Path) -> Optional[bool]:
         return None
 
     return bool(video_stream["codec_name"] == "hevc")
-
-
-def check_pypi_for_version() -> Optional[Version]:
-    # Inspired from https://pypi.org/project/pypi-search
-    to_search = requests.get("https://pypi.org/project/isisdl/").text
-    found_version = re.search("<h1 class=\"package-header__name\">\n *(.*)?\n *</h1>", to_search)
-
-    if found_version is None:
-        return None
-
-    groups = found_version.groups()
-    if groups is None or len(groups) != 1:
-        return None
-
-    return version.parse(groups[0].split()[1])
-
-
-def check_github_for_version() -> Optional[Version]:
-    if is_static:
-        latest_release = requests.get("https://api.github.com/repos/Emily3403/isisdl/releases/latest").json()
-        if "tag_name" not in latest_release:
-            return None
-
-        return version.parse(latest_release["tag_name"][1:])
-
-    else:
-        badge = requests.get("https://github.com/Emily3403/isisdl/actions/workflows/tests.yml/badge.svg").text
-        if "passing" not in badge:
-            return None
-
-        res = requests.get("https://raw.githubusercontent.com/Emily3403/isisdl/main/src/isisdl/version.py")
-        if not res.ok:
-            return None
-
-        found_version = re.match("__version__ = \"(.*)?\"", res.text)
-        if found_version is None:
-            return None
-
-        return version.parse(found_version.group(1))
-
-
-def print_changelog_for_version(new_version: Version) -> None:
-    current_version = version.parse(__version__)
-
-    for i in range(current_version.micro + 1, new_version.micro + 1):
-        con = requests.get(f"https://raw.githubusercontent.com/Emily3403/isisdl/main/src/isisdl/resources/changelog/"
-                           f"{new_version.major}.{new_version.minor}/{new_version.major}.{new_version.minor}.{new_version.micro}.md")
-        print("\n-----\n")
-        print(con.text)
-        print("\n-/---")
-
-
-def install_latest_version() -> None:
-    if is_first_time:
-        return
-
-    if config.update_policy is None:
-        return
-
-    if is_static and "github" not in config.update_policy:
-        print(f'''{error_text} the update policy specified is {config.update_policy!r}.
-Allowed values are {{"notify github", "install github"}}.
-
-Please run `isisdl --init` to resolve this issue!
-''')
-        os._exit(1)
-
-    version_github = check_github_for_version()
-    version_pypi = check_pypi_for_version()
-
-    new_version = version_github if config.update_policy.endswith("github") or is_static else version_pypi
-
-    if new_version is None:
-        return
-
-    if new_version <= version.parse(__version__):
-        return
-
-    print(f"\nThere is a new version of isisdl available: {new_version} (current: {__version__}).")
-    print_changelog_for_version(new_version)
-
-    if config.update_policy.startswith("notify") and not args.update:
-        return
-    elif config.update_policy.startswith("install"):
-        print("According to your update policy I will auto-install it.\n")
-
-    if "pip" in config.update_policy:
-        ret = subprocess.call([sys.executable, "-m", "pip", "install", "--upgrade", "isisdl"])
-
-    elif "github" in config.update_policy and is_static is False:
-        ret = subprocess.call([sys.executable, "-m", "pip", "install", "git+https://github.com/Emily3403/isisdl"])
-
-    elif "github" in config.update_policy and is_static:
-        with TemporaryDirectory() as tmp:
-            assets = requests.get("https://api.github.com/repos/Emily3403/isisdl/releases/latest").json()["assets"]
-            correct_name = "isisdl-windows.exe" if is_windows else "isisdl-linux.bin"
-            for asset in assets:
-                if asset["name"] == correct_name:
-                    break
-
-            else:
-                print(f"{error_text} I cannot find the release for your platform.")
-                sys.exit(1)
-
-            new_file = requests.get(asset["browser_download_url"], stream=True)
-            new_isisdl = os.path.join(tmp, "tmp." + correct_name)
-            with open(new_isisdl, "wb") as f:
-                shutil.copyfileobj(new_file.raw, f)
-
-            os.rename(python_executable, python_executable + ".old")
-            shutil.copyfile(new_isisdl, python_executable)
-
-            st = os.stat(python_executable)
-            os.chmod(python_executable, st.st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-
-            ret = 0
-
-    else:
-        assert False
-
-    if ret == 0:
-        print("\n\nSuccessfully updated!")
-        sys.exit(0)
-    else:
-        print("\n\nUpdating failed… why?")
-        sys.exit(ret)
 
 
 def path(*args: str) -> Path:
