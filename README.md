@@ -8,6 +8,10 @@ A downloading utility for [ISIS](https://isis.tu-berlin.de/) of TU-Berlin. Downl
 > last PyPI release (1.3.21) can no longer log in to ISIS. This fork is based on upstream 1.3.22, includes the login fix
 > from [Kreijstal/isisdl](https://github.com/Kreijstal/isisdl) and adds a number of bug fixes.
 
+> [!WARNING]
+> **Used isisdl 1.3.22 or older?** Your ISIS access token may have been sent to third-party sites.
+> Please [read the security notice](#security-notice-for-users-of-older-versions) and reset the token.
+
 ## Installation
 
 Install it as a tool with [uv](https://docs.astral.sh/uv/) (requires Python 3.12 or newer):
@@ -38,10 +42,6 @@ Additional modes:
 - `--compress`: Launches `ffmpeg` and compresses videos.
 - `--stream`: Launches `isisdl` in streaming mode.
 - `--force`: Run even if ISIS seems unreachable.
-
-[//]: # (- `--subscribe`: Subscribes you to *all* publicly available courses)
-
-[//]: # (- `--unsubscribe`: Unsubscribes you from the courses you subscribed to.)
 
 ## Security notice for users of older versions
 
