@@ -829,6 +829,7 @@ def remove_lock_file() -> None:
     if not created_lock_file:
         return
 
+    created_lock_file = False
     if not os.path.exists(path(lock_file_location)):
         print("I could not remove the Lock file… why?")
         return
@@ -1253,7 +1254,13 @@ def generate_error_message(ex: Exception) -> NoReturn:
     with open(file_location, "w") as f:
         f.write(traceback.format_exc())
 
-    os._exit(1)
+    hard_exit(1)
+
+
+def hard_exit(code: int) -> NoReturn:
+    # os._exit skips atexit, so release the lock here or the next (auto)run refuses to start
+    remove_lock_file()
+    os._exit(code)
 
 
 # Don't create startup files

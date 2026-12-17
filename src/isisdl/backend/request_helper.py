@@ -27,7 +27,7 @@ from isisdl.backend.status import StatusOptions, DownloadStatus, RequestHelperSt
 from isisdl.settings import download_timeout, download_timeout_multiplier, download_static_sleep_time, num_tries_download, status_time, perc_diff_for_checksum, error_text, extern_ignore, \
     log_file_location, datetime_str, regex_is_isis_document, token_queue_download_refresh_rate, download_chunk_size, download_progress_bar_resolution, bandwidth_download_files_mavg_perc
 from isisdl.settings import enable_multithread, discover_num_threads, is_windows, is_macos, is_testing, testing_bad_urls, url_finder, isis_ignore
-from isisdl.utils import User, path, sanitize_name, args, on_kill, database_helper, config, generate_error_message, parse_google_drive_url, get_url_from_gdrive_confirmation, \
+from isisdl.utils import User, path, sanitize_name, args, on_kill, database_helper, config, generate_error_message, hard_exit, parse_google_drive_url, get_url_from_gdrive_confirmation, \
     DownloadThrottler, MediaType, HumanBytes, normalize_url
 from isisdl.utils import calculate_local_checksum
 from isisdl.version import __version__
@@ -802,7 +802,7 @@ class RequestHelper:
 
         if session is None:
             print(f"I had a problem getting the user {self.user}. You have probably entered the wrong credentials.\nBailing out…")
-            os._exit(1)
+            hard_exit(1)
 
         if status is not None:
             status.set_status(StatusOptions.getting_content)
@@ -811,7 +811,7 @@ class RequestHelper:
         meta_info = self.post_REST("core_webservice_get_site_info")
         if not isinstance(meta_info, dict) or "userid" not in meta_info:
             print(f"{error_text} Retrieving your ISIS user info failed. Bailing out!")
-            os._exit(1)
+            hard_exit(1)
 
         self._meta_info = cast(Dict[str, str], meta_info)
         self.get_courses()
@@ -828,7 +828,7 @@ class RequestHelper:
         _courses = self.post_REST("core_enrol_get_users_courses", {"userid": self._meta_info["userid"]}, use_timeout=False)
         if _courses is None:
             print(f"{error_text} Retrieving the courses failed. Bailing out!")
-            os._exit(1)
+            hard_exit(1)
 
         courses = cast(List[Dict[str, str]], _courses)
         self.courses = []
