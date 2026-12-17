@@ -107,10 +107,11 @@ def restore_file(
 
         # Second heuristic: File size
         for course, files in files_for_course.items():
-            if str(course) in str(file):
+            if file.is_relative_to(course):
                 break
         else:
-            return FileStatus.corrupted, file
+            # Not inside a known course directory, so not ours to judge (or delete)
+            return None, file
 
         possible_files = files[file_size]
         if len(possible_files) == 1:
@@ -136,6 +137,7 @@ def restore_database_state(_content: Dict[MediaType, List[MediaContainer]], help
     content = [item for row in list(item for item in _content.values()) for item in row]
     filename_mapping = {file.path: file for file in content}
     checksums = database_helper.get_checksums()
+    # Only courses that are actually synced: files of blacklisted courses must not be reported as corrupted
     files_for_course: Dict[Path, DefaultDict[int, List[MediaContainer]]] = {course.path(): defaultdict(list) for course in helper.courses}
 
     course_id_path_mapping = {course.course_id: course.path() for course in helper.courses}
@@ -143,10 +145,10 @@ def restore_database_state(_content: Dict[MediaType, List[MediaContainer]], help
     for container in content:
         files_for_course[course_id_path_mapping[container.course.course_id]][container.size].append(container)
         for link in container._links:
-            files_for_course[course_id_path_mapping[container.course.course_id]][link.size].append(container)
+            files_for_course[course_id_path_mapping[container.course.course_id]][link.size].append(link)
             filename_mapping[link.path] = link
 
-    _files = list(path().rglob("*"))
+    _files = [file for course_path in files_for_course for file in course_path.rglob("*")]
     random.shuffle(_files)
 
     if enable_multithread:
@@ -222,7 +224,7 @@ def main() -> None:
         helper = RequestHelper(user, status)
         content = helper.download_content(status)
 
-    with Status("Discovering files", len(list(Path(path()).rglob("*")))) as status:
+    with Status("Discovering files", sum(1 for course in helper.courses for _ in course.path().rglob("*"))) as status:
         restore_database_state(content, helper, status)
 
     delete_missing_files_from_database(helper)
