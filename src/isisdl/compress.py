@@ -475,7 +475,7 @@ def compress(files: List[MediaContainer]) -> None:
                 "ffmpeg",
                 "-i", str(file.path),
                 "-y", "-loglevel", "warning", "-stats",
-                "-movflags", "use_metadata_tags", "-metadata", f"previous_size=\"{file.size}\"",
+                "-movflags", "use_metadata_tags", "-metadata", f"previous_size={file.size}",
                 *ffmpeg_args,
                 "-x265-params", "log-level=0",
                 tmp_file_name

@@ -93,8 +93,9 @@ def restore_file(
                 return FileStatus.corrupted, file
             else:
                 try:
-                    file_size = probe['format']['tags']["previous_size"]
-                except KeyError:
+                    # Older compress runs stored the value with literal quotes
+                    file_size = int(str(probe["format"]["tags"]["previous_size"]).strip('"'))
+                except (KeyError, ValueError):
                     pass
 
         # First heuristic: File path
