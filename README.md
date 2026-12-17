@@ -1,11 +1,12 @@
 # isisdl
 
-<div style="display: inline-block">
+![Tests](https://github.com/l3d00m/isisdl/actions/workflows/tests.yml/badge.svg)
 
-![Tests](https://github.com/Emily3403/isisdl/actions/workflows/tests.yml/badge.svg) 
-![Packaging Status](https://repology.org/badge/vertical-allrepos/isisdl.svg?header=isisdl%20Packaging%20Status)
-
-</div>
+> **Maintained fork.** The original repository (Emily3403/isisdl) has been deleted and the last PyPI release
+> (1.3.21) can no longer log in to ISIS. This fork carries upstream 1.3.22, the login fix from
+> [Kreijstal/isisdl](https://github.com/Kreijstal/isisdl), and a set of bug and security fixes. The self-updater
+> and telemetry have been removed. If you used an older version, reset your ISIS security keys
+> (Preferences, Security keys), because old versions sent the API token to external hosts.
 
 A downloading utility for [ISIS](https://isis.tu-berlin.de/) of TU-Berlin. Download all your files and videos from ISIS.
 
@@ -25,10 +26,9 @@ there is planned support for youtube, prezi, doi and some more libraries.
 
 ### Compatibility
 
-`isisdl` will run on any python interpreter that is ≥ 3.8.
+`isisdl` requires Python 3.12 or newer.
 
-If you do not have access to Python, there is also a standalone executable, which will run on any Linux distribution and
-Windows version (with their respective binaries).
+A standalone executable can be built with Nuitka using the scripts in `compile/`.
 
 There are also a variety of tests that ensure everything is working properly across all platforms.
 
@@ -44,8 +44,6 @@ codec.
 The compressed files will be transparently recognized by `isisdl`. This means that you could lose the central
 database and be able to recover the files.
 
-Read in the [wiki](https://github.com/Emily3403/isisdl/wiki/Compression) for further details on how it is implemented.
-
 ### Support for prioritizing downloads
 
 Once you open any file in the `~/isisdl` directory, this download will be prioritized, if it isn't downloaded already.
@@ -54,30 +52,22 @@ with `vlc` (see the `--stream` option), or if you want to start watching videos 
 
 ## Installation
 
-### Linux
+Install it as a tool with [uv](https://docs.astral.sh/uv/):
 
 ```shell
-pip install isisdl
+uv tool install git+https://github.com/l3d00m/isisdl
 ```
 
-If you are running an Arch based distro, the standalone executable of `isisdl` is also available in the AUR:
+Do not install `isisdl` from PyPI or the AUR: those packages are the unmaintained 1.3.21 release, which cannot log in.
+
+### Development
 
 ```shell
-yay -S isisdl
+uv sync
+uv run isisdl --help
+uv run pytest tests        # tests that log in need ISISDL_ACTUAL_USERNAME / ISISDL_ACTUAL_PASSWORD
+./checkCode.sh             # ruff + mypy
 ```
-
-### Windows
-
-The recommended installation is by downloading the latest standalone executable from
-[here](https://github.com/Emily3403/isisdl/releases/latest/download/isisdl-windows.exe).
-
-There may be a Windows defender / smartscreen warning about this executable not being recognized. This is due to the fact
-that there are few Windows users. Simply ignore the warning. 
-
-### Troubleshooting
-
-If you are having problems see the
-[troubleshoot guide](https://github.com/Emily3403/isisdl/wiki/Installation#help-my-install-isnt-working) for solutions.
 
 ## Additional options
 
@@ -89,6 +79,7 @@ If you are having problems see the
 - `--sync`: Will synchronize the local database with ISIS.
 - `--compress`: Launches `ffmpeg` and compresses videos.
 - `--stream`: Launches `isisdl` in streaming mode.
+- `--force`: Run even if ISIS seems unreachable.
 
 [//]: # (- `--subscribe`: Subscribes you to *all* publicly available courses)
 
