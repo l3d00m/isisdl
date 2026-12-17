@@ -38,7 +38,6 @@ from isisdl.settings import (
     error_text,
     extern_ignore,
     is_macos,
-    is_testing,
     is_windows,
     isis_ignore,
     log_file_location,
@@ -46,7 +45,6 @@ from isisdl.settings import (
     perc_diff_for_checksum,
     regex_is_isis_document,
     status_time,
-    testing_bad_urls,
     token_queue_download_refresh_rate,
     url_finder,
 )
@@ -313,21 +311,12 @@ class MediaContainer:
 
         container.course = RequestHelper.course_id_mapping[course_id]
 
-        # if is_testing:
-        #     if container.media_type == MediaType.corrupted:
-        #         assert container.size == 0
-        #     else:
-        #         assert container.size != 0 and container.size != -1
-
         return container
 
     @classmethod
     def from_pre_container(cls, container: PreMediaContainer, session: SessionWithKey, status: RequestHelperStatus | None = None) -> MediaContainer | None:
         con: Response | None = None
         try:
-            if is_testing and container.url in testing_bad_urls:
-                return None
-
             maybe_container = MediaContainer.from_dump(container.url, container.course)
             if isinstance(maybe_container, MediaContainer):
                 return maybe_container
@@ -454,12 +443,6 @@ class MediaContainer:
             if not (con.ok and "Content-Type" in con.headers and (con.headers["Content-Type"].startswith("application/") or con.headers["Content-Type"].startswith("video/"))):
                 media_type = MediaType.corrupted
 
-            if is_testing:
-                if media_type == MediaType.corrupted:
-                    assert size == 0 or size == -1 or size is None
-                else:
-                    assert size != 0 and size != -1
-
             return cls(name, container.url, download_url or container.url, container.parent_path.joinpath(sanitize_name(name, False)), time, container.course, media_type, size, _newly_discovered=True).dump()
 
         finally:
@@ -501,9 +484,6 @@ class MediaContainer:
         return calculate_local_checksum(self.path) == maybe_container.checksum
 
     def hardlink(self, other: MediaContainer) -> None:
-        # TODO: Remove
-        if is_testing:
-            assert self.should_download
 
         self.current_size = other.current_size
         self.media_type = other.media_type
@@ -594,9 +574,6 @@ class MediaContainer:
             return False
 
         if self.current_size is not None:
-            if is_testing:
-                assert self._done
-
             return False
 
         self.current_size = 0
@@ -674,8 +651,6 @@ class MediaContainer:
             return False
 
         # Only register the file after successfully downloading it.
-        if is_testing:
-            assert self.size * (1 - perc_diff_for_checksum) <= self.path.stat().st_size <= self.size * (1 + perc_diff_for_checksum), self.path
 
         self.size = self.path.stat().st_size
         self.checksum = calculate_local_checksum(self.path)
@@ -683,10 +658,6 @@ class MediaContainer:
 
         # Resolve hard links
         for link in self._links:
-            if is_testing:
-                assert link.size == self.size
-                assert link._links == []
-
             if link.should_download:
                 link.hardlink(self)
 

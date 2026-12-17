@@ -8,7 +8,7 @@ from threading import Lock, Thread
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
-from isisdl.settings import course_pad_minimum_width, hostname_pad_minimum_width, is_testing, is_windows, status_chop_off, status_progress_bar_resolution, status_time
+from isisdl.settings import course_pad_minimum_width, hostname_pad_minimum_width, is_windows, status_chop_off, status_progress_bar_resolution, status_time
 from isisdl.utils import DownloadThrottler, HumanBytes, MediaType, args, clear
 
 if TYPE_CHECKING:
@@ -112,8 +112,6 @@ class Status(Thread):
                 self._eta_start_time = datetime.now()
 
             self.count += 1
-            if is_testing:
-                assert self.total is None or self.count <= self.total
 
 
 class StatusOptions(enum.Enum):

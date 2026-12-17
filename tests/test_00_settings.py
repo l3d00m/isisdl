@@ -42,8 +42,6 @@ from isisdl.settings import (
     status_chop_off,
     status_progress_bar_resolution,
     status_time,
-    subscribe_num_threads,
-    subscribed_courses_file_location,
     systemd_dir_location,
     systemd_service_file_location,
     systemd_timer_file_location,
@@ -61,9 +59,6 @@ def test_settings() -> None:
 
     assert lock_file_location == ".lock"
     assert enable_lock is True
-
-    assert subscribed_courses_file_location == "subscribed_courses.json"
-    assert 16 <= subscribe_num_threads <= 48
 
     assert error_directory_location == ".errors"
     assert error_text == "\033[1;91mError:\033[0m"
@@ -93,9 +88,6 @@ def test_settings() -> None:
     assert 0.001 <= token_queue_refresh_rate <= 0.2
     assert 1 <= token_queue_download_refresh_rate <= 5
     assert 0.01 <= throttler_low_prio_sleep_time <= 1
-
-    assert subscribed_courses_file_location == "subscribed_courses.json"
-    assert 16 <= subscribe_num_threads <= 64
 
     assert config_dir_location == os.path.join(os.path.expanduser("~"), ".config", "testisisdl")
     assert config_file_location == os.path.join(config_dir_location, "config.yaml")

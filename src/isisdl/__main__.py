@@ -91,31 +91,6 @@ Please press enter to continue.
         compare_download_diff()
         sys.exit(0)
 
-    # elif args.subscribe:
-    #    print("Due to legal reasons, this is currently not supported. :(")
-    #    sys.exit(0)
-
-    #         print("""Attention:
-    # This option will lead to you subscribing to *every* publicly available ISIS course.
-    #
-    # Subscribing will be quite fast 10-20s, but unsubscribing takes a fe-minutes.
-    # This behaviour is due to the fact that the API to unsubscribe from courses
-    # is not yet implemented. (https://tracker.moodle.org/browse/MDL-64255)
-    #
-    # Please press enter to continue.
-    # """)
-    #
-    #         input()
-    #         subscribe_to_all_courses()
-    #         sys.exit(0)
-
-    # elif args.unsubscribe:
-    #     print("Due to legal reasons, this is currently not supported. :(")
-    #     sys.exit(0)
-
-    # unsubscribe_from_courses()
-    # sys.exit(0)
-
     else:
         # Main routine
         CourseDownloader().start()
@@ -127,74 +102,6 @@ def main() -> None:
         _main()
     except Exception as ex:
         generate_error_message(ex)
-
-
-#   Change Database → Version 1.4
-#       Make the size attribute not mandatory for a file
-#           → Logger looses the ability to report total number of bytes available
-#           → MediaContainer can't be compared with __gt__ → TODO: what does this cause? → Tests start failing in chop_down_size
-#           → Loose the ability to _always_ check if a file exists → if a file does not have a size, it is not downloaded
-#           → checking for conflict will be _way_ harder → TODO: How to solve? Videos at least have a video length size → Maybe use that?
-#           → DownloadStatus won't have an ETA
-#           → Syncing the Database will be of lower quality: Ignore all Documents and only restore the videos: Their name / url is the SHA-Sum of their content.
-#
-#       is_corrupted attribute change
-#           → Note the last time checked and retry the url based on an exponential backoff strategy
-#
-#       Remove the path attribute
-#           → Make the path of a file entirely dynamic and dependant on the configured state.
-#             This should lead to a seamless migration of the directory when changing it's name.
-#             This also enables easy renaming of courses and deselecting of the subdir option, assuming the directories have been moved accordingly.
-#
-#       No more json strings
-#           → Extra table for user configuration
-#
-#       Make storing your password more secure
-#           → Achieved by generating a random master password + random salt and store it in the database.
-#             This enables for greater security since 1 table is all that is needed in order to crack multiple passwords
-#
-#       Verify the database state on every startup by iterating over all files + sizes and raising an error if the size and checksum don't match
-#
-#       These changes imply the following
-#           → Don't check any URL's that are not extern
-#           →
-
-# TODO:
-#
-#   Check how many urls requested multiple times
-#
-#   Calculate the number of threads to use dynamically
-#
-#   Check what isisdl is doing after building request cache → why is it so slow in valgrind?
-#
-#   Argcomplete
-#       https://pypi.org/project/argcomplete/
-#       qmk can also do this
-#   → Seems kinda hard / shitty to use
-#
-#   Compare program to check diffs against isia-tub
-#       → More content
-#
-#   Throttling does not work when imposed via config ??
-#
-#   When exiting show exact done in.
-#
-#   When no new discovered files then don't show None but instead don't print anything at all.
-#
-#   Better course targeting mechanism by first downloading those where you have participated
-#
-#   Fix bug when first starting then it looks like stream
-
-
-# Maybe TODO
-#
-#   fixing / bug hunting the compress
-#
-#   Have a variable for posix and linux
-#
-#   Static builds from github runners
-#
-#   Wiki tutorial for streaming
 
 
 if __name__ == "__main__":

@@ -41,48 +41,6 @@ datetime_str = "%Y-%m-%d %H:%M:%S"
 lock_file_location = ".lock"
 enable_lock = True
 
-# Options for the `--subscribe` feature
-subscribed_courses_file_location = "subscribed_courses.json"
-subscribe_num_courses_to_subscribe_to = -1
-subscribe_num_threads = 32
-
-# Courses that are locked. You probably don't want to subscribe to them since you can't unsub.
-course_ids_cant_unsub_from = {
-    25729,
-    25730,
-    25731,
-    25732,
-    24075,
-    24587,
-    24078,
-    23566,
-    24979,
-    11284,
-    28306,
-    26006,
-    27926,
-    26007,
-    26654,
-    26655,
-    23840,
-    28197,
-    24236,
-    21054,
-    27585,
-    28607,
-    21055,
-    25925,
-    25924,
-    3793,
-    19671,
-    25578,
-    21610,
-    24813,
-    26736,
-    25458,
-    21875,
-}
-
 # Settings for errors
 error_directory_location = ".errors"
 error_text = "\033[1;91mError:\033[0m"
@@ -250,11 +208,6 @@ systemd_service_file_location = os.path.join(systemd_dir_location, "isisdl.servi
 _url_finder = r"""(?i)\b((?:https?:(?:/{1,3}|[a-z0-9%])|[a-z0-9.\-]+[.](?:com|net|org|edu|gov|mil|aero|asia|biz|cat|coop|info|int|jobs|mobi|museum|name|post|pro|tel|travel|xxx|ac|ad|ae|af|ag|ai|al|am|an|ao|aq|ar|as|at|au|aw|ax|az|ba|bb|bd|be|bf|bg|bh|bi|bj|bm|bn|bo|br|bs|bt|bv|bw|by|bz|ca|cc|cd|cf|cg|ch|ci|ck|cl|cm|cn|co|cr|cs|cu|cv|cx|cy|cz|dd|de|dj|dk|dm|do|dz|ec|ee|eg|eh|er|es|et|eu|fi|fj|fk|fm|fo|fr|ga|gb|gd|ge|gf|gg|gh|gi|gl|gm|gn|gp|gq|gr|gs|gt|gu|gw|gy|hk|hm|hn|hr|ht|hu|id|ie|il|im|in|io|iq|ir|is|it|je|jm|jo|jp|ke|kg|kh|ki|km|kn|kp|kr|kw|ky|kz|la|lb|lc|li|lk|lr|ls|lt|lu|lv|ly|ma|mc|md|me|mg|mh|mk|ml|mm|mn|mo|mp|mq|mr|ms|mt|mu|mv|mw|mx|my|mz|na|nc|ne|nf|ng|ni|nl|no|np|nr|nu|nz|om|pa|pe|pf|pg|ph|pk|pl|pm|pn|pr|ps|pt|pw|py|qa|re|ro|rs|ru|rw|sa|sb|sc|sd|se|sg|sh|si|sj|Ja|sk|sl|sm|sn|so|sr|ss|st|su|sv|sx|sy|sz|tc|td|tf|tg|th|tj|tk|tl|tm|tn|to|tp|tr|tt|tv|tw|tz|ua|ug|uk|us|uy|uz|va|vc|ve|vg|vi|vn|vu|wf|ws|ye|yt|yu|za|zm|zw)/)(?:[^\s()<>{}\[\]]+|\([^\s()]*?\([^\s()]+\)[^\s()]*?\)|\([^\s]+?\))+(?:\([^\s()]*?\([^\s()]+\)[^\s()]*?\)|\([^\s]+?\)|[^\s`!()\[\]{};:'".,<>?«»“”‘’])|(?:(?<!@)[a-z0-9]+(?:[.\-][a-z0-9]+)*[.](?:com|net|org|edu|gov|mil|aero|asia|biz|cat|coop|info|int|jobs|mobi|museum|name|post|pro|tel|travel|xxx|ac|ad|ae|af|ag|ai|al|am|an|ao|aq|ar|as|at|au|aw|ax|az|ba|bb|bd|be|bf|bg|bh|bi|bj|bm|bn|bo|br|bs|bt|bv|bw|by|bz|ca|cc|cd|cf|cg|ch|ci|ck|cl|cm|cn|co|cr|cs|cu|cv|cx|cy|cz|dd|de|dj|dk|dm|do|dz|ec|ee|eg|eh|er|es|et|eu|fi|fj|fk|fm|fo|fr|ga|gb|gd|ge|gf|gg|gh|gi|gl|gm|gn|gp|gq|gr|gs|gt|gu|gw|gy|hk|hm|hn|hr|ht|hu|id|ie|il|im|in|io|iq|ir|is|it|je|jm|jo|jp|ke|kg|kh|ki|km|kn|kp|kr|kw|ky|kz|la|lb|lc|li|lk|lr|ls|lt|lu|lv|ly|ma|mc|md|me|mg|mh|mk|ml|mm|mn|mo|mp|mq|mr|ms|mt|mu|mv|mw|mx|my|mz|na|nc|ne|nf|ng|ni|nl|no|np|nr|nu|nz|om|pa|pe|pf|pg|ph|pk|pl|pm|pn|pr|ps|pt|pw|py|qa|re|ro|rs|ru|rw|sa|sb|sc|sd|se|sg|sh|si|sj|Ja|sk|sl|sm|sn|so|sr|ss|st|su|sv|sx|sy|sz|tc|td|tf|tg|th|tj|tk|tl|tm|tn|to|tp|tr|tt|tv|tw|tz|ua|ug|uk|us|uy|uz|va|vc|ve|vg|vi|vn|vu|wf|ws|ye|yt|yu|za|zm|zw)\b/?(?!@)))"""  # noqa
 url_finder = re.compile(_url_finder)
 
-# Testing urls to be excluded. We know that they will not lead to a valid download.
-testing_bad_urls: set[str] = {
-    "https://tubcloud.tu-berlin.de/s/d8R6wdi2sTt5Jrj",
-}
-
 # In order to maintain a sense of order in the regex it is indented. Flake8 / PyCharm formatter do not seem to like that ...
 # @formatter:off
 
@@ -386,15 +339,6 @@ env_var_name_password = "ISISDL_PASSWORD"
 enable_multithread = True
 
 global_vars = globals()
-
-testing_download_sizes = {
-    1: 200_000_000,  # Video
-    2: 250_000_000,  # Documents
-    3: 100_000_000,  # Extern
-    4: 0,  # Corrupted
-}
-
-# -/- Test Options ---
 
 # --- Filesystem settings ---
 

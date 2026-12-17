@@ -6,7 +6,6 @@ import atexit
 import enum
 import json
 import os
-import random
 import re
 import shutil
 import signal
@@ -62,8 +61,6 @@ from isisdl.settings import (
     source_code_location,
     status_progress_bar_resolution,
     status_time,
-    subscribe_num_threads,
-    subscribed_courses_file_location,
     systemd_dir_location,
     systemd_service_file_location,
     systemd_timer_file_location,
@@ -73,7 +70,6 @@ from isisdl.settings import (
 )
 
 if TYPE_CHECKING:
-    from isisdl.backend.request_helper import RequestHelper
     from isisdl.backend.status import Status
 
 
@@ -96,16 +92,12 @@ def get_args() -> argparse.Namespace:
     operations.add_argument("--config", help="Guides you through additional configuration which focuses on what to download from ISIS.", action="store_true")
     operations.add_argument("--sync", help="Do a full reset of the database, updating all file locations and urls.", action="store_true")
     operations.add_argument("--compress", help="Starts ffmpeg and will compress all downloaded videos.", action="store_true")
-    # operations.add_argument("--subscribe", help="Subscribes you to *all* ISIS courses publicly available.", action="store_true")
-    # operations.add_argument("--unsubscribe", help="Unsubscribes you from the courses you got subscribed by running `isisdl --subscribe`.", action="store_true")
     if not is_windows:
         operations.add_argument("--export-config", help=f"Exports the config to {export_config_file_location}.", action="store_true")
 
     operations.add_argument("--stream", help="Launches isisdl in streaming mode. Will watch for file accesses and download only those files.", action="store_true")
     operations.add_argument("--delete-bad-urls", help='Deletes all urls deemed to be "bad" - meaning there is no content.', action="store_true")
     operations.add_argument("--download-diff", help="Checks if a given directory contains more / different content than downloaded from isisdl.", type=str)
-
-    # argcomplete.autocomplete(parser)
 
     if is_testing:
         return parser.parse_known_args()[0]
@@ -1008,144 +1000,7 @@ def compare_download_diff() -> None:
     print(f"The diff was written to {path('diff.txt')}")
 
 
-def subscribe_to_all_courses() -> None:
-    from isisdl.backend.crypt import get_credentials
-    from isisdl.backend.request_helper import RequestHelper
-    from isisdl.backend.status import Status
-
-    # TODO: Precalculate a list of courses that can be subscribed to.
-
-    print("How many courses do you want to subscribe to? (-1 for all)\n(Subscribing may fail, about 1/4 of the courses work.)\n\n")
-    while True:
-        try:
-            choice = int(input())
-            break
-
-        except ValueError as exc:
-            print(f"{error_text} Parsing the integer failed.\nReason: {exc}")
-
-    helper = RequestHelper(get_credentials())
-    possible = list(range(0, 30000))
-    random.shuffle(possible)
-
-    possible = possible[:choice]
-
-    def enrol_course(id: int, status: Status) -> int | None:
-        res = helper.post_REST("enrol_self_enrol_user", {"courseid": id})
-        status.done()
-        if res is None or "status" not in res or res["status"] is False:
-            return None
-
-        return id
-
-    with Status("Subscribing to courses", len(possible)) as status:
-        if enable_multithread:
-            with ThreadPoolExecutor(subscribe_num_threads) as ex:
-                ids = list(ex.map(enrol_course, possible, repeat(status)))
-        else:
-            ids = [enrol_course(i, status) for i in possible]
-
-    _new_ids = [item for item in ids if item is not None]
-
-    try:
-        with open(path(subscribed_courses_file_location)) as f:
-            prev_ids = json.load(f)
-    except OSError:
-        prev_ids = []
-
-    new_ids = list({id for id in _new_ids + prev_ids})
-
-    if config.auto_subscribed_courses is None:
-        config.auto_subscribed_courses = new_ids
-    else:
-        config.auto_subscribed_courses = list(set(config.auto_subscribed_courses + new_ids))
-
-    with open(path(subscribed_courses_file_location), "w") as f:
-        json.dump(config.auto_subscribed_courses, f)
-
-    print(
-        f"Subscribed to {len(_new_ids)} new courses.\n\nI have also written this information to `{path(subscribed_courses_file_location)}`.\n"
-        f"Make sure to backup this file. If the database is deleted and you don't have this file,\nyou will not be able to unsubscribe from the courses."
-    )
-
-
-def check_can_unsub_from_course(course_id: int, status: Status, helper: RequestHelper) -> tuple[int, bool] | None:
-    res = helper.session.get_("https://isis.tu-berlin.de/course/view.php", params={"id": course_id})
-    if res is None:
-        return None
-
-    status.done()
-    return course_id, "https://isis.tu-berlin.de/enrol/self/unenrolself.php" in res.text
-
-
-def unsubscribe_from_courses() -> None:
-    if config.auto_subscribed_courses is None:
-        print("I could not find the courses I have subscribed to in the database.")
-        if path(subscribed_courses_file_location).exists():
-            print("I have found the an export of the courses I have subscribed to.\n\nDo you want me to use that instead? [y/n]\n")
-            choice = get_input({"y", "n"})
-            if choice == "n":
-                return
-
-            with path(subscribed_courses_file_location).open() as f:
-                auto_subscribed_courses = json.load(f)
-
-    else:
-        auto_subscribed_courses = config.auto_subscribed_courses
-
-    from isisdl.backend.crypt import get_credentials
-    from isisdl.backend.request_helper import RequestHelper
-    from isisdl.backend.status import RequestHelperStatus, Status
-
-    with RequestHelperStatus() as status:
-        helper = RequestHelper(get_credentials(), status)
-
-    # Filter the courses
-    prev_courses = set([item.course_id for item in helper.courses])
-    auto_subscribed_courses = [item for item in auto_subscribed_courses if item in prev_courses]
-
-    # dont_unsub = {26113, 27905, 24337, 23461, 28218, 24382, 24000, 26566, 26956, 19030, 23793, 28069, 28694}
-    # with Status("Checking for unsub", len(prev_courses)) as status:
-    #     with ThreadPoolExecutor(64) as ex:
-    #         res = list(ex.map(check_can_unsub_from_course, prev_courses, repeat(status), repeat(helper)))
-    #
-    # print(f"Can't unsub from {sum(1 for item in res if item is not None and item[1] is False)}:\n{{\n    " + ", ".join(str(item[0]) for item in res if item is not None and item[1] is False) + "\n}")
-    # print(f"Can unsub {sum(1 for item in res if item is not None and item[1] and item[0] not in dont_unsub)}")
-
-    # I would like to do the subscription with the API method `enrol_self_enrol_user`, but it doesn't give enough information
-    def unsubscribe_course(course_id: int, status: Status) -> bool:
-        _possible_ids = helper.post_REST("enrol_self_enrol_user", {"courseid": course_id})
-        if _possible_ids is None or "warnings" not in _possible_ids:
-            return False
-
-        possible_ids: list[dict[str, Any]] = _possible_ids["warnings"]
-
-        res = None
-        for id in possible_ids:
-            if id["warningcode"] != "1":
-                continue
-
-            res = helper.session.post_("https://isis.tu-berlin.de/enrol/self/unenrolself.php", data={"enrolid": id["itemid"], "confirm": 1, "sesskey": helper.session.key}, allow_redirects=False)
-        status.done()
-
-        return res is None
-
-    with Status("Unsubscribing from courses", len(auto_subscribed_courses)) as status:
-        if enable_multithread:
-            with ThreadPoolExecutor(subscribe_num_threads) as ex:
-                fails = list(ex.map(unsubscribe_course, auto_subscribed_courses, repeat(status)))
-
-        else:
-            fails = [unsubscribe_course(item, status) for item in auto_subscribed_courses]
-
-    now_courses = [item for fail, item in zip(fails, auto_subscribed_courses, strict=False) if fail]
-    print(f"Successfully unsubscribed from {len(auto_subscribed_courses) - len(now_courses)} courses.")
-    if now_courses:
-        print("There are still courses left. Please restart me!")
-    config.auto_subscribed_courses = now_courses or None
-
-
-# Represents a granted token. A download may only download as much as defined in num_bytes.
+# A granted token. A download may only download as much as defined in num_bytes.
 class Token:
     num_bytes: int = download_chunk_size
 
