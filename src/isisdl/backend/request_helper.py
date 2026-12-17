@@ -205,6 +205,12 @@ class SessionWithKey(Session):
         return "~Session~"
 
 
+def section_dir_name(section: dict[str, Any]) -> str:
+    # Prefix the section number so folders sort like the course page
+    name = unescape(str(section.get("name") or "")).replace("/", " ").strip()
+    return f"{int(section.get('section') or 0):02d} {name}".strip()
+
+
 class PreMediaContainer:
     url: str
     _name: str | None
@@ -218,9 +224,12 @@ class PreMediaContainer:
     __slots__ = tuple(__annotations__)
 
     def __init__(self, url: str, course: Course, media_type: MediaType, name: str | None = None, relative_location: str | None = None, size: int | None = None, time: int | None = None):
-        relative_location = (relative_location or media_type.dir_name).strip("/")
+        relative_location = relative_location or media_type.dir_name
         if config.make_subdirs is False:
             relative_location = ""
+
+        # Sanitize each component on its own so nested ISIS folders survive filename replacing
+        parts = [sanitize_name(part, True) for part in relative_location.split("/") if part.strip() not in {"", "."}]
 
         self.url = normalize_url(url)
         self._name = name
@@ -229,8 +238,8 @@ class PreMediaContainer:
         self.course = course
         self.media_type = media_type
         self.is_cached = database_helper.know_url(url, course.course_id) is not True
-        self.parent_path = course.path(sanitize_name(relative_location, True))
-        self.parent_path.mkdir(exist_ok=True)
+        self.parent_path = course.path(*(part for part in parts if part))
+        self.parent_path.mkdir(parents=True, exist_ok=True)
 
     def __str__(self) -> str:
         return f"{self._name}: {self.course}"
@@ -697,6 +706,8 @@ class Course:
             if "modules" not in week:
                 continue
 
+            section = section_dir_name(week)
+
             module: dict[str, Any]
             for module in week["modules"]:
                 parsed_url_ids.add(str(module["id"]))
@@ -716,14 +727,16 @@ class Course:
                     continue
 
                 if "contents" in module:
+                    folder = "/" + str(module.get("name") or "").replace("/", " ") if module.get("modname") == "folder" else ""
                     for file in module["contents"]:
                         if file.get("fileurl") is None:
                             continue
 
                         if config.follow_links and "type" in file and file["type"] == "url" and extern_ignore.match(file["fileurl"]) is None and isis_ignore.match(file["fileurl"]) is None:
-                            all_content.append(PreMediaContainer(file["fileurl"], self, MediaType.extern))
+                            all_content.append(PreMediaContainer(file["fileurl"], self, MediaType.extern, relative_location=section))
                         else:
-                            all_content.append(PreMediaContainer(file["fileurl"], self, MediaType.document, file["filename"], file["filepath"], file["filesize"], file["timemodified"]))
+                            location = f"{section}{folder}/{file.get('filepath') or ''}"
+                            all_content.append(PreMediaContainer(file["fileurl"], self, MediaType.document, file["filename"], location, file["filesize"], file["timemodified"]))
 
         if config.follow_links is False:
             return all_content
