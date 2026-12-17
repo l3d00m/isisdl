@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 def maybe_chop_off_str(st: str, width: int) -> str:
     if len(st) > width - status_chop_off + 1:
-        return str(st[:width - status_chop_off] + "." * status_chop_off)
+        return str(st[: width - status_chop_off] + "." * status_chop_off)
     return st.ljust(width)
 
 
@@ -171,10 +171,7 @@ class RequestHelperStatus(Status):
         counts = {typ: (sum(1 for file in files if file.is_cached), len(files)) for typ, files in mapping.items()}
         max_len = max(len(str(item[1])) for item in counts.values())
 
-        return [
-                   f"{str(cached).rjust(max_len)} / {str(total).rjust(max_len)} {typ}{'s' if total != 1 else ''}"
-                   for typ, (cached, total) in counts.items() if typ != MediaType.corrupted
-               ] + ["", "(will be cached)"]
+        return [f"{str(cached).rjust(max_len)} / {str(total).rjust(max_len)} {typ}{'s' if total != 1 else ''}" for typ, (cached, total) in counts.items() if typ != MediaType.corrupted] + ["", "(will be cached)"]
 
 
 class CompressStatusUwU(Status):
@@ -237,10 +234,7 @@ class DownloadStatus(Status):
         curr_bandwidth = HumanBytes.format_str(self.throttler.bandwidth_used)
 
         log_strings.append("")
-        log_strings.append(
-            f"Current bandwidth usage: "
-            f"{curr_bandwidth}/s {f'(limited to {self.throttler.download_rate} MiB/s)' if self.throttler.download_rate != -1 else ''}"
-        )
+        log_strings.append(f"Current bandwidth usage: {curr_bandwidth}/s {f'(limited to {self.throttler.download_rate} MiB/s)' if self.throttler.download_rate != -1 else ''}")
 
         # General meta-info
         log_strings.append(f"Downloaded {HumanBytes.format_str(downloaded_bytes)} / {HumanBytes.format_str(total_size)}")

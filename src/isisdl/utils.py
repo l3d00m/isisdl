@@ -79,8 +79,12 @@ if TYPE_CHECKING:
 
 
 def get_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="isisdl", formatter_class=argparse.RawTextHelpFormatter, description="""
-    This program downloads and synchronizes all of your ISIS content.""")
+    parser = argparse.ArgumentParser(
+        prog="isisdl",
+        formatter_class=argparse.RawTextHelpFormatter,
+        description="""
+    This program downloads and synchronizes all of your ISIS content.""",
+    )
 
     parser.add_argument("-t", "--max-num-threads", help="The maximum number of threads to spawn (for downloading files)\n ", type=int, default=3, metavar="{num}")
     parser.add_argument("-d", "--download-rate", help="Limits the download rate to {num} MiB/s\n ", type=float, default=None, metavar="{num}")
@@ -99,7 +103,7 @@ def get_args() -> argparse.Namespace:
         operations.add_argument("--export-config", help=f"Exports the config to {export_config_file_location}.", action="store_true")
 
     operations.add_argument("--stream", help="Launches isisdl in streaming mode. Will watch for file accesses and download only those files.", action="store_true")
-    operations.add_argument("--delete-bad-urls", help="Deletes all urls deemed to be \"bad\" - meaning there is no content.", action="store_true")
+    operations.add_argument("--delete-bad-urls", help='Deletes all urls deemed to be "bad" - meaning there is no content.', action="store_true")
     operations.add_argument("--download-diff", help="Checks if a given directory contains more / different content than downloaded from isisdl.", type=str)
 
     # argcomplete.autocomplete(parser)
@@ -143,13 +147,11 @@ class Config:
         "password_encrypted": False,
         "username": None,
         "password": None,
-
         "whitelist": None,
         "blacklist": None,
         "renamed_courses": None,
         "make_subdirs": True,
         "follow_links": True,
-
         "download_videos": True,
         "filename_replacing": False,
         "timer_enable": True,
@@ -157,7 +159,6 @@ class Config:
         "throttle_rate_autorun": None,
         "absolute_path_filename": False,
         "database_version": 2,
-
         "auto_subscribed_courses": None,
     }
 
@@ -231,8 +232,7 @@ class Config:
                 return
 
             if type(self.state[attr]) is not typ:
-                print(f"{error_text} the config file is malformed.\n"
-                      f"Reason: Expected type {typ} for key {repr(attr)}. Got {type(self.state[attr])}.\nBailing out!")
+                print(f"{error_text} the config file is malformed.\nReason: Expected type {typ} for key {repr(attr)}. Got {type(self.state[attr])}.\nBailing out!")
                 os._exit(1)
 
         fail("password_encrypted", bool, True)
@@ -282,9 +282,23 @@ def encode_yaml(st: bool | str | int | None | dict[int, str]) -> str:
 
 
 def generate_config_str(
-    working_dir_location: str, database_file_location: str, master_password: str, filename_replacing: bool, download_videos: bool, whitelist: list[int] | None, blacklist: list[int] | None,
-    throttle_rate: int | None, throttle_rate_autorun: int | None, status_time: float, discover_num_threads: int,
-    status_progress_bar_resolution: int, download_progress_bar_resolution: int, force_filesystem: str | None, make_subdirs: bool, follow_links: bool, absolute_path_filename: bool
+    working_dir_location: str,
+    database_file_location: str,
+    master_password: str,
+    filename_replacing: bool,
+    download_videos: bool,
+    whitelist: list[int] | None,
+    blacklist: list[int] | None,
+    throttle_rate: int | None,
+    throttle_rate_autorun: int | None,
+    status_time: float,
+    discover_num_threads: int,
+    status_progress_bar_resolution: int,
+    download_progress_bar_resolution: int,
+    force_filesystem: str | None,
+    make_subdirs: bool,
+    follow_links: bool,
+    absolute_path_filename: bool,
 ) -> str:
     return f"""---
 
@@ -322,11 +336,11 @@ filename_replacing: {encode_yaml(filename_replacing)}
 
 # The global whitelist of courses to be considered. Best set with `isisdl-config` and then extracted.
 # Possible values {{"null", list[int] of course ID's}}
-whitelist: {'null' if whitelist is None else whitelist}
+whitelist: {"null" if whitelist is None else whitelist}
 
 # The global blacklist of courses to be considered. Best set with `isisdl-config` and then extracted.
 # Possible values {{"null", list[int] of course ID's}}
-blacklist: {'null' if blacklist is None else blacklist}
+blacklist: {"null" if blacklist is None else blacklist}
 
 
 # Should subdirectories be created?
@@ -375,18 +389,45 @@ download_progress_bar_resolution: {download_progress_bar_resolution}
 
 def generate_default_config_str() -> str:
     return generate_config_str(
-        working_dir_location, database_file_location, master_password, Config.default("filename_replacing"), Config.default("download_videos"), Config.default("whitelist"),
-        Config.default("blacklist"), Config.default("throttle_rate"), Config.default("throttle_rate_autorun"), status_time,
-        discover_num_threads, status_progress_bar_resolution, download_progress_bar_resolution, force_filesystem, Config.default("make_subdirs"), Config.default("follow_links"),
-        Config.default("absolute_path_filename")
+        working_dir_location,
+        database_file_location,
+        master_password,
+        Config.default("filename_replacing"),
+        Config.default("download_videos"),
+        Config.default("whitelist"),
+        Config.default("blacklist"),
+        Config.default("throttle_rate"),
+        Config.default("throttle_rate_autorun"),
+        status_time,
+        discover_num_threads,
+        status_progress_bar_resolution,
+        download_progress_bar_resolution,
+        force_filesystem,
+        Config.default("make_subdirs"),
+        Config.default("follow_links"),
+        Config.default("absolute_path_filename"),
     )
 
 
 def generate_current_config_str() -> str:
     return generate_config_str(
-        working_dir_location, database_file_location, master_password, config.filename_replacing, config.download_videos, config.whitelist, config.blacklist, config.throttle_rate,
-        config.throttle_rate_autorun, status_time, discover_num_threads, status_progress_bar_resolution, download_progress_bar_resolution,
-        force_filesystem, config.make_subdirs, config.follow_links, config.absolute_path_filename
+        working_dir_location,
+        database_file_location,
+        master_password,
+        config.filename_replacing,
+        config.download_videos,
+        config.whitelist,
+        config.blacklist,
+        config.throttle_rate,
+        config.throttle_rate_autorun,
+        status_time,
+        discover_num_threads,
+        status_progress_bar_resolution,
+        download_progress_bar_resolution,
+        force_filesystem,
+        config.make_subdirs,
+        config.follow_links,
+        config.absolute_path_filename,
     )
 
 
@@ -448,9 +489,9 @@ def install_completions() -> None:
 
 def clear() -> None:
     if is_windows:
-        os.system('cls')
+        os.system("cls")
     else:
-        os.system('clear')
+        os.system("clear")
 
 
 def migrate_database() -> bool:
@@ -471,6 +512,7 @@ Please confirm that this is okay. [y/n]""")
 
     from isisdl.backend.crypt import get_credentials
     from isisdl.backend.request_helper import RequestHelper
+
     helper = RequestHelper(get_credentials(["peanuts"]))
 
     def migrate_1_to_2() -> None:
@@ -590,7 +632,7 @@ def do_ffprobe(file: Path) -> dict[str, Any] | None:
     if p.returncode != 0:
         return None
 
-    return cast(dict[str, Any], json.loads(out.decode('utf-8')))
+    return cast(dict[str, Any], json.loads(out.decode("utf-8")))
 
 
 def is_h265(file: Path) -> bool | None:
@@ -598,7 +640,7 @@ def is_h265(file: Path) -> bool | None:
     if probe is None:
         return None
 
-    video_stream = next((stream for stream in probe['streams'] if stream['codec_type'] == 'video'), None)
+    video_stream = next((stream for stream in probe["streams"] if stream["codec_type"] == "video"), None)
     if video_stream is None:
         return None
 
@@ -614,7 +656,7 @@ def path(*args: str) -> Path:
 
 def normalize_url(url: str) -> str:
     if url.endswith("?forcedownload=1"):
-        url = url[:-len("?forcedownload=1")]
+        url = url[: -len("?forcedownload=1")]
 
     return url
 
@@ -635,6 +677,7 @@ def remove_systemd_timer() -> None:
 
 def install_systemd_timer() -> None:
     import isisdl.autorun
+
     with open(systemd_service_file_location, "w") as f:
         f.write(f"""# isisdl autorun service
 # This file was autogenerated by `isisdl --init`.
@@ -899,7 +942,7 @@ class User:
         return f"User({self.sanitized_username!r})"
 
     def __str__(self) -> str:
-        return f"\"{self.sanitized_username}\""
+        return f'"{self.sanitized_username}"'
 
 
 def calculate_local_checksum(filename: Path) -> str:
@@ -955,7 +998,6 @@ def compare_download_diff() -> None:
     print(f"This step took {time.perf_counter() - s:.3f} s")
 
     with open(path("diff.txt"), "w") as f:
-
         f.write(f"Files downloaded which are in {path()} but not in {other_path}:\n")
         for checksum in set(isisdl_checksums) - set(other_checksums):
             f.write(f"{isisdl_checksums[checksum]}\n")
@@ -1022,8 +1064,10 @@ def subscribe_to_all_courses() -> None:
     with open(path(subscribed_courses_file_location), "w") as f:
         json.dump(config.auto_subscribed_courses, f)
 
-    print(f"Subscribed to {len(_new_ids)} new courses.\n\nI have also written this information to `{path(subscribed_courses_file_location)}`.\n"
-          f"Make sure to backup this file. If the database is deleted and you don't have this file,\nyou will not be able to unsubscribe from the courses.")
+    print(
+        f"Subscribed to {len(_new_ids)} new courses.\n\nI have also written this information to `{path(subscribed_courses_file_location)}`.\n"
+        f"Make sure to backup this file. If the database is deleted and you don't have this file,\nyou will not be able to unsubscribe from the courses."
+    )
 
 
 def check_can_unsub_from_course(course_id: int, status: Status, helper: RequestHelper) -> tuple[int, bool] | None:
@@ -1114,6 +1158,7 @@ class DownloadThrottler(Thread):
     It does so by handing out tokens, which are limited.
     With every token you may download a number of bytes.
     """
+
     download_queue: Queue[Token]
     used_tokens: Queue[Token]
     download_rate: int
@@ -1196,7 +1241,7 @@ class DownloadThrottler(Thread):
         if self.download_rate == -1 or self.download_rate is None:
             return 1
 
-        return int((self.download_rate * 1024 ** 2) // download_chunk_size * self.refresh_rate) or 1
+        return int((self.download_rate * 1024**2) // download_chunk_size * self.refresh_rate) or 1
 
 
 # TODO: Add link type and store that in the database + reference to checksum?<

@@ -34,6 +34,7 @@ class Sess:
 
     def token_params(self, url: str) -> Any:
         from isisdl.backend.request_helper import SessionWithKey
+
         return SessionWithKey.token_params(self, url)  # type: ignore
 
     def get_(self, url: str, params: Any = None, stream: bool = True) -> Any:

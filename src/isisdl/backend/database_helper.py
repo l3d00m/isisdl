@@ -26,6 +26,7 @@ class DatabaseHelper:
 
     def __init__(self) -> None:
         from isisdl.utils import path
+
         self.con = sqlite3.connect(path(database_file_location), check_same_thread=False)
         self.cur = self.con.cursor()
         self.create_default_tables()
@@ -103,18 +104,24 @@ class DatabaseHelper:
         tup = (file._name, file.url, file.download_url, str(file.path), file.time, file.course.course_id, file.media_type.value, file.size, file.checksum)
 
         with self.lock:
-            self.cur.execute("""
+            self.cur.execute(
+                """
                 INSERT OR REPLACE INTO fileinfo values (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, tup)
+            """,
+                tup,
+            )
             self.con.commit()
 
         self._url_container_mapping[f"{file.url} {file.course.course_id}"] = tup
 
     def add_pre_containers(self, files: list[MediaContainer]) -> None:
         with self.lock:
-            self.cur.executemany("""
+            self.cur.executemany(
+                """
                 INSERT OR REPLACE INTO fileinfo values (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, [(file._name, file.url, file.download_url, str(file.path), file.time, file.course.course_id, file.media_type.value, file.size, file.checksum) for file in files])
+            """,
+                [(file._name, file.url, file.download_url, str(file.path), file.time, file.course.course_id, file.media_type.value, file.size, file.checksum) for file in files],
+            )
             self.con.commit()
 
         self._url_container_mapping.update(self.get_containers())
@@ -129,14 +136,17 @@ class DatabaseHelper:
 
     def set_config(self, config: dict[str, bool | str | int | None | dict[int, str]]) -> None:
         with self.lock:
-            self.cur.execute("""
+            self.cur.execute(
+                """
                 INSERT OR REPLACE INTO json_strings VALUES (?, ?)
-            """, ("config", json.dumps(config)))
+            """,
+                ("config", json.dumps(config)),
+            )
             self.con.commit()
 
     def get_config(self) -> defaultdict[str, bool | str | int | None | dict[int, str]]:
         with self.lock:
-            data = self.cur.execute("SELECT json from json_strings where id=\"config\"").fetchone()
+            data = self.cur.execute('SELECT json from json_strings where id="config"').fetchone()
             if data is None:
                 return defaultdict(lambda: None)
 
@@ -147,7 +157,7 @@ class DatabaseHelper:
 
     def add_bad_url(self, url: str) -> None:
         with self.lock:
-            _data = self.cur.execute("SELECT json FROM json_strings where id=\"bad_url_cache\"").fetchone()
+            _data = self.cur.execute('SELECT json FROM json_strings where id="bad_url_cache"').fetchone()
             if _data is None or len(_data) == 0:
                 data = []
             else:
@@ -162,7 +172,7 @@ class DatabaseHelper:
 
     def get_bad_urls(self) -> list[str]:
         with self.lock:
-            data = self.cur.execute("SELECT json FROM json_strings where id=\"bad_url_cache\"").fetchone()
+            data = self.cur.execute('SELECT json FROM json_strings where id="bad_url_cache"').fetchone()
             if data is None:
                 return []
 
@@ -198,7 +208,7 @@ class DatabaseHelper:
 
     def update_inefficient_videos(self, file: MediaContainer, estimated_efficiency: float) -> None:
         with self.lock:
-            _data = self.cur.execute("SELECT json FROM json_strings where id=\"inefficient_videos\"").fetchone()
+            _data = self.cur.execute('SELECT json FROM json_strings where id="inefficient_videos"').fetchone()
             if _data is None or len(_data) == 0:
                 data = {}
             else:
@@ -211,7 +221,7 @@ class DatabaseHelper:
 
     def get_inefficient_videos(self) -> dict[str, float]:
         with self.lock:
-            data = self.cur.execute("SELECT json FROM json_strings where id=\"inefficient_videos\"").fetchone()
+            data = self.cur.execute('SELECT json FROM json_strings where id="inefficient_videos"').fetchone()
             if data is None or len(data) == 0:
                 return {}
             return cast(dict[str, float], json.loads(data[0]))
@@ -222,14 +232,14 @@ class DatabaseHelper:
             self.con.commit()
 
     def get_total_time_compressing(self) -> int:
-        data = self.cur.execute("SELECT json FROM json_strings where id=\"total_time_compressing\"").fetchone()
+        data = self.cur.execute('SELECT json FROM json_strings where id="total_time_compressing"').fetchone()
         if data is None or len(data) == 0:
             return 0
         return cast(int, json.loads(data[0]))
 
     def delete_total_time_compressing(self) -> None:
         with self.lock:
-            self.cur.execute("DELETE FROM json_strings where id=\"total_time_compressing\"")
+            self.cur.execute('DELETE FROM json_strings where id="total_time_compressing"')
             self.con.commit()
 
     @staticmethod
@@ -242,7 +252,7 @@ class DatabaseHelper:
 
     def delete_inefficient_videos(self) -> None:
         with self.lock:
-            self.cur.execute("DELETE FROM json_strings where id=\"inefficient_videos\"")
+            self.cur.execute('DELETE FROM json_strings where id="inefficient_videos"')
             self.con.commit()
 
     def delete_file_table(self) -> None:

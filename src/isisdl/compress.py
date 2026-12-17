@@ -43,8 +43,7 @@ def check_ffmpeg_exists() -> None:
 
     print(error_text)
     if is_windows:
-        print(
-            "I could not find the executable `ffmpeg`.\nYou probably haven't installed it.\nPlease follow the steps at https://www.geeksforgeeks.org/how-to-install-ffmpeg-on-windows/ to install it.")
+        print("I could not find the executable `ffmpeg`.\nYou probably haven't installed it.\nPlease follow the steps at https://www.geeksforgeeks.org/how-to-install-ffmpeg-on-windows/ to install it.")
 
     else:
         print("I could not find the executable `ffmpeg` in your PATH.\nTo use the compress functionality install it with your favorite package manager.")
@@ -56,7 +55,7 @@ def vstream_from_probe(probe: dict[str, Any] | None) -> dict[str, str] | None:
     if probe is None:
         return None
 
-    return next((stream for stream in probe['streams'] if stream['codec_type'] == 'video'), None)
+    return next((stream for stream in probe["streams"] if stream["codec_type"] == "video"), None)
 
 
 def metadata_hash_from_file(file: Path) -> str | None:
@@ -72,7 +71,7 @@ def format_seconds(seconds: float) -> str:
     # Copied from https://stackoverflow.com/a/1384506
     # datetime.timedelta formats the time as h:mm:ss instead of hh:mm:ss. So I can't use that…
     hours = seconds // (60 * 60)
-    seconds %= (60 * 60)
+    seconds %= 60 * 60
     minutes = seconds // 60
     seconds %= 60
     return f"{int(hours):02}:{int(minutes):02}:{int(seconds):02}"
@@ -267,14 +266,12 @@ class CompressStatus(Thread):
     def run(self) -> None:
         try:
             while self._running:
-
                 time.sleep(status_time)
 
                 log_strings = [
-                    f"Total time: "
-                    f"{format_seconds(total_time_for_compression + (time.perf_counter() - self.start_time_for_video) if self.start_time_for_video is not None else total_time_for_compression)}",
+                    f"Total time: {format_seconds(total_time_for_compression + (time.perf_counter() - self.start_time_for_video) if self.start_time_for_video is not None else total_time_for_compression)}",
                     f"Total videos: {self.total_files_done} / {self.total_files_available}",
-                    f"Total time / GB: {total_time_for_compression / max((self.total_prev_size_of_compressed / 1024 ** 3), 1):.2f}s",
+                    f"Total time / GB: {total_time_for_compression / max((self.total_prev_size_of_compressed / 1024**3), 1):.2f}s",
                     "",
                     f"Total size before:    {HumanBytes.format_pad(self.total_prev_size)}",
                     f"Total size now:       {HumanBytes.format_pad(self.total_now_size)}",
@@ -284,7 +281,7 @@ class CompressStatus(Thread):
                     f"Global efficiency: {calculate_efficiency(self.total_cur_size_of_compressed, self.total_prev_size_of_compressed) * 100:.2f}%",
                     "",
                     "Currently processing:",
-                    f"{self.cur_file}" if self.cur_file is not None else 'None',
+                    f"{self.cur_file}" if self.cur_file is not None else "None",
                     "",
                 ]
 
@@ -307,10 +304,9 @@ class CompressStatus(Thread):
                             video_stream = vstream_from_probe(self.cur_file_probe)
 
                             # Make sure all needed information exists
-                            if frame is not None and fps is not None and self.cur_file is not None and video_stream is not None and 'nb_frames' in video_stream and 'duration' in video_stream:
-
+                            if frame is not None and fps is not None and self.cur_file is not None and video_stream is not None and "nb_frames" in video_stream and "duration" in video_stream:
                                 cur_file = self.cur_file
-                                total_frames = int(video_stream['nb_frames'])
+                                total_frames = int(video_stream["nb_frames"])
                                 prev_size = cur_file.path.stat().st_size
                                 try:
                                     current_size = os.stat(make_temp_filename(cur_file)).st_size
@@ -348,7 +344,7 @@ class CompressStatus(Thread):
                                 if estimated_file_perc is not None and current_file_stdev is not None:
                                     # Calculate the compression score
                                     _compression_score_no_time = (1 + estimated_file_perc) ** 0.5 / math.log(1.65 + current_file_stdev)
-                                    _compression_score = _compression_score_no_time - 0.5 * perc_done_file ** 0.5
+                                    _compression_score = _compression_score_no_time - 0.5 * perc_done_file**0.5
 
                                     if current_file_stdev < compress_minimum_stdev:
                                         self.curr_scores_no_time.append(_compression_score_no_time)
@@ -361,8 +357,9 @@ class CompressStatus(Thread):
                                         if compression_score > compress_minimum_score:
                                             self.num_under_efficiency_limit += 1
 
-                                        if (compression_score > compress_insta_kill_score and len(self.curr_scores_with_time) >= compress_duration_for_insta_kill / status_time) \
-                                                or self.num_under_efficiency_limit * status_time > compress_duration_for_to_low_efficiency:
+                                        if (
+                                            compression_score > compress_insta_kill_score and len(self.curr_scores_with_time) >= compress_duration_for_insta_kill / status_time
+                                        ) or self.num_under_efficiency_limit * status_time > compress_duration_for_to_low_efficiency:
                                             database_helper.update_inefficient_videos(cur_file, estimated_file_perc)
                                             self.inefficient_videos[database_helper.make_inefficient_file_name(cur_file)] = estimated_file_perc
                                             self.inefficient_videos_size += prev_size
@@ -404,13 +401,17 @@ class CompressStatus(Thread):
     def generate_final_message(self) -> None:
         course_name_mapping = {course.course_id: course.name for course in self.helper.courses}
 
-        infos = {course.course_id: {
-            "total_size": 0,
-            "size_compressed": 0,
-            "size_skipped": 0,
-            "num_processed": 0,
-            "num_skipped": 0,
-        } for course in self.helper.courses if any(file.course.course_id == course.course_id for file in self.files)}
+        infos = {
+            course.course_id: {
+                "total_size": 0,
+                "size_compressed": 0,
+                "size_skipped": 0,
+                "num_processed": 0,
+                "num_skipped": 0,
+            }
+            for course in self.helper.courses
+            if any(file.course.course_id == course.course_id for file in self.files)
+        }
 
         inefficient = database_helper.get_inefficient_videos()
 
@@ -439,14 +440,14 @@ class CompressStatus(Thread):
         log_strings = ["", "", "Summary of course size savings:", ""]
 
         for course_id, info in sorted(infos.items()):
-            if info['num_processed'] == 0:
+            if info["num_processed"] == 0:
                 continue
 
             # TODO: Indicate what the values mean
             out = f"{str(course_name_mapping[course_id]).ljust(max_course_name_len)} "
             out += f"{str(info['num_processed']).rjust(max_processed_file_len)} file{'s' if info['num_processed'] != 1 else ' '}  "
 
-            if info['size_compressed']:
+            if info["size_compressed"]:
                 out += f"{calculate_efficiency(info['size_compressed'], info['total_size'] - info['size_skipped']) * 100:6.2f}%  "
             else:
                 out += "  ---    "
@@ -484,15 +485,28 @@ def compress(files: list[MediaContainer]) -> None:
             if not file.path:
                 continue
 
-            ffmpeg = popen([
-                "ffmpeg",
-                "-i", str(file.path),
-                "-y", "-loglevel", "warning", "-stats",
-                "-movflags", "use_metadata_tags", "-metadata", f"previous_size={file.size}",
-                *ffmpeg_args,
-                "-x265-params", "log-level=0",
-                tmp_file_name
-            ], stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, universal_newlines=True)
+            ffmpeg = popen(
+                [
+                    "ffmpeg",
+                    "-i",
+                    str(file.path),
+                    "-y",
+                    "-loglevel",
+                    "warning",
+                    "-stats",
+                    "-movflags",
+                    "use_metadata_tags",
+                    "-metadata",
+                    f"previous_size={file.size}",
+                    *ffmpeg_args,
+                    "-x265-params",
+                    "log-level=0",
+                    tmp_file_name,
+                ],
+                stdin=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                universal_newlines=True,
+            )
             current_pid = ffmpeg.pid
 
             compress_status.start_thing(file, ffmpeg)

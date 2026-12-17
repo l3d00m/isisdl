@@ -48,8 +48,39 @@ subscribe_num_threads = 32
 
 # Courses that are locked. You probably don't want to subscribe to them since you can't unsub.
 course_ids_cant_unsub_from = {
-    25729, 25730, 25731, 25732, 24075, 24587, 24078, 23566, 24979, 11284, 28306, 26006, 27926, 26007, 26654, 26655, 23840, 28197, 24236, 21054, 27585, 28607, 21055, 25925,
-    25924, 3793, 19671, 25578, 21610, 24813, 26736, 25458, 21875
+    25729,
+    25730,
+    25731,
+    25732,
+    24075,
+    24587,
+    24078,
+    23566,
+    24979,
+    11284,
+    28306,
+    26006,
+    27926,
+    26007,
+    26654,
+    26655,
+    23840,
+    28197,
+    24236,
+    21054,
+    27585,
+    28607,
+    21055,
+    25925,
+    25924,
+    3793,
+    19671,
+    25578,
+    21610,
+    24813,
+    26736,
+    25458,
+    21875,
 }
 
 # Settings for errors
@@ -82,7 +113,7 @@ source_code_location = Path(isisdl.__file__).parent
 # Forbidden chars lookup-able dependent on OS.
 # Reference: https://en.wikipedia.org/wiki/Filename#Reserved_characters_and_words
 
-windows_forbidden_chars: set[str] = {"\\", "/", "?", "*", ":", "|", "\"", "<", ">", "\0"}
+windows_forbidden_chars: set[str] = {"\\", "/", "?", "*", ":", "|", '"', "<", ">", "\0"}
 linux_forbidden_chars: set[str] = {"\0", "/"}
 macos_forbidden_chars: set[str] = {"\0", "/"}
 
@@ -148,7 +179,7 @@ status_time = 0.2 if not is_windows else 0.75
 # --- Download options ---
 
 # Chunks of this size are read and saved to file.
-download_chunk_size = 2 ** 16
+download_chunk_size = 2**16
 
 # Number of threads to discover download urls.
 discover_num_threads = 32
@@ -227,7 +258,7 @@ url_finder = re.compile(_url_finder)
 
 # Testing urls to be excluded. We know that they will not lead to a valid download.
 testing_bad_urls: set[str] = {
-    'https://tubcloud.tu-berlin.de/s/d8R6wdi2sTt5Jrj',
+    "https://tubcloud.tu-berlin.de/s/d8R6wdi2sTt5Jrj",
 }
 
 # In order to maintain a sense of order in the regex it is indented. Flake8 / PyCharm formatter do not seem to like that ...
@@ -236,25 +267,23 @@ testing_bad_urls: set[str] = {
 # Regex to ignore a url depending on if there is some content
 isis_ignore = re.compile(
     r".*isis\.tu-berlin\.de/(?:"
-        "mod/(?:"  # noqa:E131
-            "forum|choicegroup|assign|feedback|choice|quiz|glossary|questionnaire|scorm"  # noqa:E131
-            "|etherpadlite|lti|h5pactivity|page|data|ratingallocate|book|videoservice|lesson|wiki"
-            "|organizer|registration|journal|workshop|survey|"
-        ")"
+    "mod/(?:"  # noqa:E131
+    "forum|choicegroup|assign|feedback|choice|quiz|glossary|questionnaire|scorm"  # noqa:E131
+    "|etherpadlite|lti|h5pactivity|page|data|ratingallocate|book|videoservice|lesson|wiki"
+    "|organizer|registration|journal|workshop|survey|"
+    ")"
     "|"
-        "availability/condition/shibboleth2fa"
+    "availability/condition/shibboleth2fa"
     "|"
-        "h5p"
+    "h5p"
     "|"
-        "theme/image.php"
+    "theme/image.php"
     "|"
     ")/.*"
 )
 # @formatter:on
 
-regex_is_isis_document = re.compile(
-    r".*isis\.tu-berlin\.de/(?:webservice/|)pluginfile\.php/.*"
-)
+regex_is_isis_document = re.compile(r".*isis\.tu-berlin\.de/(?:webservice/|)pluginfile\.php/.*")
 
 extern_ignore = re.compile(
     ".*(?:"
@@ -393,13 +422,10 @@ _fs_forbidden_chars: dict[str, set[str]] = {
     "btrfs": linux_forbidden_chars,
     "zfs": linux_forbidden_chars,
     "xfs": linux_forbidden_chars,
-
-    "exfat": {chr(item) for item in range(0, 0x1f + 1)} | linux_forbidden_chars,
-
+    "exfat": {chr(item) for item in range(0, 0x1F + 1)} | linux_forbidden_chars,
     "fat32": windows_forbidden_chars,
     "vfat": windows_forbidden_chars,
     "ntfs": windows_forbidden_chars,
-
     "hfs": macos_forbidden_chars,
     "hfsplus": macos_forbidden_chars,
     "apfs": macos_forbidden_chars,

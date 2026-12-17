@@ -85,7 +85,7 @@ def test_settings() -> None:
     assert 8 <= download_progress_bar_resolution <= 12
     assert 2 <= status_chop_off <= 3
 
-    assert 2 ** 15 <= download_chunk_size <= 2 ** 17
+    assert 2**15 <= download_chunk_size <= 2**17
     assert 16 <= discover_num_threads <= 48
     assert 3 <= num_tries_download <= 5
     assert 1 <= download_timeout <= 10

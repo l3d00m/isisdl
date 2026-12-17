@@ -17,13 +17,14 @@ def generate_random_string() -> str:
 
 
 def assert_config_expected(
-        password_encrypted: Any | None = None,
-        username: Any | None = None,
-        password: Any | None = None,
-        filename_replacing: Any | None = None,
-        throttle_rate: Any | None = None,
-        throttle_rate_autorun: Any | None = None,
-        **_: Any) -> None:
+    password_encrypted: Any | None = None,
+    username: Any | None = None,
+    password: Any | None = None,
+    filename_replacing: Any | None = None,
+    throttle_rate: Any | None = None,
+    throttle_rate_autorun: Any | None = None,
+    **_: Any,
+) -> None:
     from isisdl.utils import config
 
     if password_encrypted is not None:

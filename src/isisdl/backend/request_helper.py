@@ -94,19 +94,21 @@ class SessionWithKey(Session):
             s.headers.update({"User-Agent": "isisdl (Python Requests)"})
 
             s.get_("https://isis.tu-berlin.de/auth/shibboleth/index.php?")
-            s.post_("https://shibboleth.tubit.tu-berlin.de/idp/profile/SAML2/Redirect/SSO?execution=e1s1",
-                    data={
-                        "shib_idp_ls_exception.shib_idp_session_ss": "",
-                        "shib_idp_ls_success.shib_idp_session_ss": "false",
-                        "shib_idp_ls_value.shib_idp_session_ss": "",
-                        "shib_idp_ls_exception.shib_idp_persistent_ss": "",
-                        "shib_idp_ls_success.shib_idp_persistent_ss": "false",
-                        "shib_idp_ls_value.shib_idp_persistent_ss": "",
-                        "shib_idp_ls_supported": "", "_eventId_proceed": "",
-                    })
+            s.post_(
+                "https://shibboleth.tubit.tu-berlin.de/idp/profile/SAML2/Redirect/SSO?execution=e1s1",
+                data={
+                    "shib_idp_ls_exception.shib_idp_session_ss": "",
+                    "shib_idp_ls_success.shib_idp_session_ss": "false",
+                    "shib_idp_ls_value.shib_idp_session_ss": "",
+                    "shib_idp_ls_exception.shib_idp_persistent_ss": "",
+                    "shib_idp_ls_success.shib_idp_persistent_ss": "false",
+                    "shib_idp_ls_value.shib_idp_persistent_ss": "",
+                    "shib_idp_ls_supported": "",
+                    "_eventId_proceed": "",
+                },
+            )
 
-            response = s.post_("https://shibboleth.tubit.tu-berlin.de/idp/profile/SAML2/Redirect/SSO?execution=e1s2",
-                               data={"j_username": user.username, "j_password": user.password, "_eventId_proceed": ""})
+            response = s.post_("https://shibboleth.tubit.tu-berlin.de/idp/profile/SAML2/Redirect/SSO?execution=e1s2", data={"j_username": user.username, "j_password": user.password, "_eventId_proceed": ""})
 
             if response is None or response.url == "https://shibboleth.tubit.tu-berlin.de/idp/profile/SAML2/Redirect/SSO?execution=e1s3":
                 # The redirection did not work → credentials are wrong
@@ -141,12 +143,9 @@ class SessionWithKey(Session):
 
                 # Note: Don't replace .get by .get_ - Since the .get_ will catch all exceptions.
 
-                os.environ['no_proxy'] = '*'
+                os.environ["no_proxy"] = "*"
 
-                s.get(
-                    "https://isis.tu-berlin.de/admin/tool/mobile/launch.php",
-                    params={"service": "moodle_mobile_app", "passport": "12345", "urlscheme": "moodledownloader"}
-                )
+                s.get("https://isis.tu-berlin.de/admin/tool/mobile/launch.php", params={"service": "moodle_mobile_app", "passport": "12345", "urlscheme": "moodledownloader"})
 
                 raise InvalidSchema
 
@@ -155,7 +154,7 @@ class SessionWithKey(Session):
 
             finally:
                 try:
-                    del os.environ['no_proxy']
+                    del os.environ["no_proxy"]
                 except Exception:
                     pass
 
@@ -264,9 +263,21 @@ class MediaContainer:
 
     __slots__ = tuple(__annotations__)
 
-    def __init__(self, _name: str, url: str, download_url: str, path: Path, time: int, course: Course, media_type: MediaType, size: int,
-                 checksum: str | None = None, _links: list[MediaContainer] | None = None,
-                 _newly_downloaded: bool = False, _newly_discovered: bool = False) -> None:
+    def __init__(
+        self,
+        _name: str,
+        url: str,
+        download_url: str,
+        path: Path,
+        time: int,
+        course: Course,
+        media_type: MediaType,
+        size: int,
+        checksum: str | None = None,
+        _links: list[MediaContainer] | None = None,
+        _newly_downloaded: bool = False,
+        _newly_discovered: bool = False,
+    ) -> None:
         self._name = _name
         self.url = url
         self.download_url = download_url
@@ -370,28 +381,37 @@ class MediaContainer:
             elif "link.springer.com" in container.url:
                 pass
 
-            elif 'prezi.com' in container.url:
+            elif "prezi.com" in container.url:
                 pass
 
             elif "docs.google.com/document" in container.url:
                 pass
 
-            elif 'doi.org' in container.url:
+            elif "doi.org" in container.url:
                 pass
 
-            elif 'video.isis.tu-berlin.de' in container.url:
+            elif "video.isis.tu-berlin.de" in container.url:
                 pass
 
-            elif 'www.sciencedirect.com' in container.url:
+            elif "www.sciencedirect.com" in container.url:
                 pass
 
-            elif 'onlinelibrary.wiley.com' in container.url:
+            elif "onlinelibrary.wiley.com" in container.url:
                 pass
 
             if container.is_ready:
                 assert container._name is not None and container.time is not None and container.size is not None
-                return cls(container._name, container.url, container.url, container.parent_path.joinpath(sanitize_name(container._name, False)),
-                           container.time, container.course, container.media_type, container.size, _newly_discovered=True).dump()
+                return cls(
+                    container._name,
+                    container.url,
+                    container.url,
+                    container.parent_path.joinpath(sanitize_name(container._name, False)),
+                    container.time,
+                    container.course,
+                    container.media_type,
+                    container.size,
+                    _newly_discovered=True,
+                ).dump()
 
             con = session.get_(download_url or container.url, params=session.token_params(download_url or container.url), stream=True)
             if con is None:
@@ -405,7 +425,7 @@ class MediaContainer:
             if container._name is not None:
                 name = container._name
             else:
-                if maybe_names := re.findall("filename=\"(.*?)\"", str(con.headers)):
+                if maybe_names := re.findall('filename="(.*?)"', str(con.headers)):
                     name = maybe_names[0]
                 else:
                     name = os.path.basename(container.url)
@@ -501,8 +521,10 @@ class MediaContainer:
         return self
 
     def string_dump(self) -> str:
-        return f"Name: {sanitize_name(self._name, False)!r}\nCourse: {self.course!r}\nSize: {HumanBytes.format_str(self.size)}\n" \
-               f"Time: {datetime.fromtimestamp(self.time).strftime(datetime_str)}\nIs downloaded: {self.checksum is not None}\nPath: {self.path}\n"
+        return (
+            f"Name: {sanitize_name(self._name, False)!r}\nCourse: {self.course!r}\nSize: {HumanBytes.format_str(self.size)}\n"
+            f"Time: {datetime.fromtimestamp(self.time).strftime(datetime_str)}\nIs downloaded: {self.checksum is not None}\nPath: {self.path}\n"
+        )
 
     def __str__(self) -> str:
         if config.absolute_path_filename:
@@ -512,26 +534,27 @@ class MediaContainer:
 
     def render_progress_bar(self) -> str:
         if self.size in {0, -1}:
-            percent: float = 0.
+            percent: float = 0.0
         elif self.current_size is None:
-            percent = 0.
+            percent = 0.0
         else:
             percent = self.current_size / self.size
 
         # Sometimes this bug happens… I don't know why and I don't feel like debugging it.
         if percent > 1:
-            percent = 1.
+            percent = 1.0
 
         progress_chars = int(percent * download_progress_bar_resolution)
         return "╶" + "█" * progress_chars + " " * (download_progress_bar_resolution - progress_chars) + "╴"
 
     def render_status(self, course_pad: int = 0, hostname_pad: int = 0, stream: bool = False) -> str:
-        return \
-            f"{'Stream:  ' if stream else ''}{self.render_progress_bar()} " \
-            f"[ {HumanBytes.format_pad(self.current_size)} | {HumanBytes.format_pad(self.size)} ]" \
-            f" - {str(self.course):<{course_pad}}" \
-            f" - {urlparse(self.url).hostname:<{hostname_pad}}" \
+        return (
+            f"{'Stream:  ' if stream else ''}{self.render_progress_bar()} "
+            f"[ {HumanBytes.format_pad(self.current_size)} | {HumanBytes.format_pad(self.size)} ]"
+            f" - {str(self.course):<{course_pad}}"
+            f" - {urlparse(self.url).hostname:<{hostname_pad}}"
             f" - {self}"
+        )
 
     def __repr__(self) -> str:
         return self.__str__()
@@ -578,7 +601,7 @@ class MediaContainer:
 
         self.current_size = 0
 
-        if not self.should_download and self.url != 'https://www.eecs.tu-berlin.de/fileadmin/f4/fkIVdokumente/studium/Plagiate/Merkblatt_Plagiate_Fak.IV_05-2020.pdf':
+        if not self.should_download and self.url != "https://www.eecs.tu-berlin.de/fileadmin/f4/fkIVdokumente/studium/Plagiate/Merkblatt_Plagiate_Fak.IV_05-2020.pdf":
             self.current_size = self.size
             self._done = True
             return False
@@ -890,13 +913,15 @@ class RequestHelper:
     def post_REST(self, function: str, data: dict[str, Any] | None = None, params: dict[str, Any] | None = None, use_timeout: bool = True) -> Any | None:
         data = data or {}
 
-        data.update({
-            "moodlewssettingfilter": "true",
-            "moodlewssettingfileurl": "true",
-            "moodlewsrestformat": "json",
-            "wsfunction": function,
-            "wstoken": self.session.token,
-        })
+        data.update(
+            {
+                "moodlewssettingfilter": "true",
+                "moodlewssettingfileurl": "true",
+                "moodlewsrestformat": "json",
+                "wsfunction": function,
+                "wstoken": self.session.token,
+            }
+        )
 
         url = "https://isis.tu-berlin.de/webservice/rest/server.php"
 
@@ -990,9 +1015,7 @@ class RequestHelper:
                             file["filepath"] = assignment["name"]
                             if file["fileurl"] is not None:
                                 all_content.append(
-                                    PreMediaContainer(
-                                        file["fileurl"], RequestHelper.course_id_mapping[_course["id"]], MediaType.document,
-                                        file["filename"], file["filepath"], file["filesize"], file["timemodified"])
+                                    PreMediaContainer(file["fileurl"], RequestHelper.course_id_mapping[_course["id"]], MediaType.document, file["filename"], file["filepath"], file["filesize"], file["timemodified"])
                                 )
 
             return all_content
@@ -1008,11 +1031,7 @@ class RequestHelper:
 
             url = "https://isis.tu-berlin.de/lib/ajax/service.php"
             # Thank you isia-tub for discovering this service.
-            video_data = [{
-                "methodname": "mod_videoservice_get_videos",
-                "args": {"courseid": course.course_id},
-                "index": i
-            } for i, course in enumerate(self.courses)]
+            video_data = [{"methodname": "mod_videoservice_get_videos", "args": {"courseid": course.course_id}, "index": i} for i, course in enumerate(self.courses)]
 
             videos_res = self.session.get_(url, params={"sesskey": self.session.key}, json=video_data)
 

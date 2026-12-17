@@ -43,9 +43,9 @@ def bool_prompt(name: str) -> bool | None:
     assert default is None or isinstance(default, bool)
 
     print(f"""
-    [0] No{'  [default]' if default is False else ''}
+    [0] No{"  [default]" if default is False else ""}
 
-    [1] Yes{'  [default]' if default is True else ''}
+    [1] Yes{"  [default]" if default is True else ""}
 """)
 
     allowed = {"0", "1"}
@@ -141,7 +141,7 @@ For example:
 Would you like to enable this option?
 
 --- Note ---
-The character{'s' if len(forbidden_chars) > 1 else ''} `{forbidden_chars}` {'are' if len(forbidden_chars) > 1 else 'is'} always replaced (not supported on a filesystem level).
+The character{"s" if len(forbidden_chars) > 1 else ""} `{forbidden_chars}` {"are" if len(forbidden_chars) > 1 else "is"} always replaced (not supported on a filesystem level).
 
 Changing this option after initial configuration is not supported (yet).
 ------------
@@ -273,7 +273,6 @@ if you want to tune the time manually
     if not choice:
         remove_systemd_timer()
     else:
-
         if config.user("password_encrypted"):
             print(f"""
 {error_text} I cannot run `isisdl` automatically if the password is encrypted.
@@ -305,7 +304,7 @@ Do you want to store the password unencrypted?
 def _list_prompt(is_whitelist: bool) -> list[int] | bool:
     clear()
     check_list = config.whitelist if is_whitelist else config.blacklist
-    print(f"""Do you want to {'whitelist' if is_whitelist else 'blacklist'} any of your courses?
+    print(f"""Do you want to {"whitelist" if is_whitelist else "blacklist"} any of your courses?
 
 
     [0] No  [default]
@@ -345,7 +344,7 @@ def _list_prompt(is_whitelist: bool) -> list[int] | bool:
 
     while True:
         clear()
-        print(f"""Please provide a comma-seperated list of the course ID's you want to {'whitelist' if is_whitelist else 'blacklist'}.
+        print(f"""Please provide a comma-seperated list of the course ID's you want to {"whitelist" if is_whitelist else "blacklist"}.
 
 For example:
 "17686, 24000, 26956"
@@ -603,9 +602,9 @@ def full_filename_prompt() -> None:
 
 For example:
 
-`{'/'.join(sanitize_name(item, False) for item in Path('/home/emily/isisdl/[SoSe 2021] CSC/Week 8-1.pdf').parts)}`
+`{"/".join(sanitize_name(item, False) for item in Path("/home/emily/isisdl/[SoSe 2021] CSC/Week 8-1.pdf").parts)}`
 vs
-`{sanitize_name('Week 8-1.pdf', False)}`
+`{sanitize_name("Week 8-1.pdf", False)}`
 """)
     bool_prompt("absolute_path_filename")
 
@@ -614,7 +613,7 @@ def ask_completions_prompt() -> None:
     clear()
     # TODO: Check if completions are available
 
-    shell = os.environ['SHELL']
+    shell = os.environ["SHELL"]
     is_zsh = "zsh" in shell
     is_fish = "fish" in shell
     is_bash = "bash" in shell

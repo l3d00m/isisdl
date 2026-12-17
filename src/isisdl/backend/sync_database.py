@@ -54,15 +54,11 @@ class FileStatus(enum.Enum):
     corrupted = 2
 
 
-not_considered_files = {
-    path(database_file_location),
-    path(lock_file_location),
-    path(log_file_location)
-}
+not_considered_files = {path(database_file_location), path(lock_file_location), path(log_file_location)}
 
 
 def restore_file(
-        file: Path, filename_mapping: dict[Path, MediaContainer], files_for_course: dict[Path, defaultdict[int, list[MediaContainer]]], checksums: set[str], status: Status | None = None
+    file: Path, filename_mapping: dict[Path, MediaContainer], files_for_course: dict[Path, defaultdict[int, list[MediaContainer]]], checksums: set[str], status: Status | None = None
 ) -> tuple[FileStatus | None, Path | MediaContainer]:
     try:
         if file in not_considered_files:
@@ -190,10 +186,12 @@ def restore_database_state(_content: dict[MediaType, list[MediaContainer]], help
             raise AssertionError()
 
     max_len = max(len(str(item)) for item in [num_recovered, num_unchanged, num_corrupted])
-    print(f"I have achieved the following:\n\n"
-          f"Recovered files: {str(num_recovered).rjust(max_len)}, {HumanBytes.format_pad(size_recovered)}\n"
-          f"Unchanged files: {str(num_unchanged).rjust(max_len)}, {HumanBytes.format_pad(size_unchanged)}\n"
-          f"Corrupted files: {str(num_corrupted).rjust(max_len)}, {HumanBytes.format_pad(size_corrupted)}")
+    print(
+        f"I have achieved the following:\n\n"
+        f"Recovered files: {str(num_recovered).rjust(max_len)}, {HumanBytes.format_pad(size_recovered)}\n"
+        f"Unchanged files: {str(num_unchanged).rjust(max_len)}, {HumanBytes.format_pad(size_unchanged)}\n"
+        f"Corrupted files: {str(num_corrupted).rjust(max_len)}, {HumanBytes.format_pad(size_corrupted)}"
+    )
 
     if num_corrupted == 0:
         return
