@@ -861,7 +861,7 @@ class User:
         return self.sanitize_name(self.username) or ""
 
     def __repr__(self) -> str:
-        return f"{self.sanitized_username}: {self.password}"
+        return f"User({self.sanitized_username!r})"
 
     def __str__(self) -> str:
         return f"\"{self.sanitized_username}\""

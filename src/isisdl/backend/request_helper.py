@@ -808,7 +808,12 @@ class RequestHelper:
             status.set_status(StatusOptions.getting_content)
 
         self.session = session
-        self._meta_info = cast(Dict[str, str], self.post_REST("core_webservice_get_site_info"))
+        meta_info = self.post_REST("core_webservice_get_site_info")
+        if not isinstance(meta_info, dict) or "userid" not in meta_info:
+            print(f"{error_text} Retrieving your ISIS user info failed. Bailing out!")
+            os._exit(1)
+
+        self._meta_info = cast(Dict[str, str], meta_info)
         self.get_courses()
 
         RequestHelper._instance_init = True
@@ -823,7 +828,7 @@ class RequestHelper:
         _courses = self.post_REST("core_enrol_get_users_courses", {"userid": self._meta_info["userid"]}, use_timeout=False)
         if _courses is None:
             print(f"{error_text} Retrieving the courses failed. Bailing out!")
-            os._exit(0)
+            os._exit(1)
 
         courses = cast(List[Dict[str, str]], _courses)
         self.courses = []
