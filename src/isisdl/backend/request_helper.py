@@ -220,13 +220,13 @@ def remove_empty_dirs(directory: Path, stop: Path) -> None:
 
 def section_dir_name(section: dict[str, Any]) -> str:
     # Prefix the section number so folders sort like the course page
-    name = unescape(str(section.get("name") or "")).replace("/", " ").strip()
+    name = unescape(str(section.get("name") or "")).replace("/", "_").strip()
     return f"{int(section.get('section') or 0):02d} {name}".strip()
 
 
 def isis_title(module: dict[str, Any], filename: str) -> str:
     # The title shown on the course page, keeping the uploaded file's extension
-    title = unescape(str(module.get("name") or "")).replace("/", " ").strip()
+    title = unescape(str(module.get("name") or "")).replace("/", "_").strip()
     if not title:
         return filename
 
@@ -784,7 +784,7 @@ class Course:
                     continue
 
                 if "contents" in module:
-                    folder = "/" + unescape(str(module.get("name") or "")).replace("/", " ") if module.get("modname") == "folder" else ""
+                    folder = "/" + unescape(str(module.get("name") or "")).replace("/", "_") if module.get("modname") == "folder" else ""
                     for i, file in enumerate(module["contents"]):
                         if file.get("fileurl") is None:
                             continue

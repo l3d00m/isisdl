@@ -5,7 +5,7 @@ from isisdl.utils import MediaType, sanitize_name
 
 
 def test_section_dir_name() -> None:
-    assert section_dir_name({"section": 3, "name": "Woche 3 / Graphen"}) == "03 Woche 3   Graphen"
+    assert section_dir_name({"section": 3, "name": "Woche 3/Graphen"}) == "03 Woche 3_Graphen"
     assert section_dir_name({"section": 0, "name": ""}) == "00"
     assert section_dir_name({"section": 1, "name": "Lernen &amp; Wahrnehmung"}) == "01 Lernen & Wahrnehmung"
 
@@ -25,7 +25,7 @@ def test_dot_dot_is_neutralized() -> None:
 def test_isis_title_keeps_extension() -> None:
     assert isis_title({"name": "Exercise Sheet 1"}, "02-mlsec-ex.pdf") == "Exercise Sheet 1.pdf"
     assert isis_title({"name": "Slides.pdf"}, "x.PDF") == "Slides.pdf"
-    assert isis_title({"name": "a/b"}, "x") == "a b"
+    assert isis_title({"name": "a/b"}, "x") == "a_b"
     assert isis_title({"name": ""}, "x.pdf") == "x.pdf"
     assert isis_title({"name": "Slides &amp; Notes"}, "a.pdf") == "Slides & Notes.pdf"
 

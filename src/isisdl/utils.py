@@ -10,11 +10,11 @@ import re
 import shutil
 import signal
 import stat
-import string
 import subprocess
 import sys
 import time
 import traceback
+import unicodedata
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
@@ -57,7 +57,6 @@ from isisdl.settings import (
     master_password,
     parse_config_file,
     python_executable,
-    replace_dot_at_end_of_dir_name,
     source_code_location,
     status_progress_bar_resolution,
     status_time,
@@ -705,65 +704,50 @@ WantedBy=timers.target
     run_cmd_with_error(["systemctl", "--user", "daemon-reload"])
 
 
+_windows_reserved_names = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+
+
 def sanitize_name(name: str, is_dir: bool) -> str:
-    # Remove unnecessary whitespace
-    name = name.strip()
-    name = unquote(name)
-
-    # First replace umlaute
-    for a, b in {"ä": "a", "ö": "o", "ü": "u"}.items():
-        name = name.replace(a, b)
-        name = name.replace(a.upper(), b.upper())
-
-    # Now start to add chars that don't fit.
-    char_string = ""
-
-    # Now replace any remaining funny symbols with a `?`
-    name = name.encode("ascii", errors="replace").decode()
+    name = unquote(name.strip())
 
     if config.filename_replacing:
-        char_string += r"""!"#$%&'()*+,/:;<=>?@[\]^`{|}~"""
-        name = name.translate(str.maketrans(char_string, "\0" * len(char_string)))
+        name = _safe_mode_name(name)
 
-    # This is probably a suboptimal solution, but it works…
-    str_list = list(name)
-    final = []
+    # Only characters the filesystem cannot store are replaced, and always by an underscore
+    final_str = "".join("_" if char in forbidden_chars or ord(char) < 0x20 else char for char in name)
 
-    if config.filename_replacing:
-        whitespaces = set(string.whitespace + "_-")
-        i = 0
-        next_upper = False
-        while i < len(str_list):
-            char = str_list[i]
+    windows_rules = is_windows or "\\" in forbidden_chars
+    if windows_rules:
+        # Windows silently drops trailing dots and spaces, and reserves some device names
+        final_str = final_str.rstrip(". ")
+        if final_str.split(".")[0].upper() in _windows_reserved_names:
+            final_str = "_" + final_str
 
-            if char == "\0":
-                pass
-            elif char in whitespaces:
-                next_upper = True
+    # "." and ".." would point outside of the intended directory
+    if final_str in {"", ".", ".."}:
+        final_str = "_" * max(len(final_str), 1)
 
-            else:
-                if next_upper:
-                    final.append(char.upper())
-                    next_upper = False
-                else:
-                    final.append(char)
+    return _truncate_name(final_str, is_dir)
 
-            i += 1
-    else:
-        final = str_list
 
-    # Folder names cannot end with a period in Windows ...
-    while is_dir and replace_dot_at_end_of_dir_name and final and (final[-1] == "." or final[-1] == " "):
-        final.pop()
+def _safe_mode_name(name: str) -> str:
+    # Opt-in: only ASCII letters, digits, "." and "_"; every other run of characters becomes one "_"
+    name = unicodedata.normalize("NFKD", name.replace("ß", "ss")).encode("ascii", errors="ignore").decode()
+    name = re.sub(r"[^A-Za-z0-9.]+", "_", name)
+    name = re.sub(r"_+(\.[A-Za-z0-9]+)$", r"\1", name)
+    return name.strip("_")
 
-    final_str = "".join(item for item in final if item not in forbidden_chars)
 
-    # If the final name is ".." and it is interpreted as a directory this leads to a directory traversal vulnerability.
-    if final_str in {".", ".."}:
-        final_str = "DotDot"
+def _truncate_name(name: str, is_dir: bool) -> str:
+    # All supported filesystems limit a name to 255 bytes; keep the extension of files
+    if len(name.encode()) <= 255:
+        return name
 
-    # All supported filesystems have a limit of 255 bytes for the filename. Enforce it.
-    return final_str.encode()[:255].decode()
+    stem, ext = (name, "") if is_dir else os.path.splitext(name)
+    if len(ext.encode()) > 32:
+        stem, ext = name, ""
+
+    return stem.encode()[: 255 - len(ext.encode())].decode(errors="ignore") + ext
 
 
 def get_input(allowed: set[str]) -> str:
