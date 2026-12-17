@@ -211,6 +211,16 @@ def section_dir_name(section: dict[str, Any]) -> str:
     return f"{int(section.get('section') or 0):02d} {name}".strip()
 
 
+def isis_title(module: dict[str, Any], filename: str) -> str:
+    # The title shown on the course page, keeping the uploaded file's extension
+    title = unescape(str(module.get("name") or "")).replace("/", " ").strip()
+    if not title:
+        return filename
+
+    ext = os.path.splitext(filename)[1]
+    return title if not ext or title.lower().endswith(ext.lower()) else title + ext
+
+
 class PreMediaContainer:
     url: str
     _name: str | None
@@ -727,8 +737,8 @@ class Course:
                     continue
 
                 if "contents" in module:
-                    folder = "/" + str(module.get("name") or "").replace("/", " ") if module.get("modname") == "folder" else ""
-                    for file in module["contents"]:
+                    folder = "/" + unescape(str(module.get("name") or "")).replace("/", " ") if module.get("modname") == "folder" else ""
+                    for i, file in enumerate(module["contents"]):
                         if file.get("fileurl") is None:
                             continue
 
@@ -736,7 +746,8 @@ class Course:
                             all_content.append(PreMediaContainer(file["fileurl"], self, MediaType.extern, relative_location=section))
                         else:
                             location = f"{section}{folder}/{file.get('filepath') or ''}"
-                            all_content.append(PreMediaContainer(file["fileurl"], self, MediaType.document, file["filename"], location, file["filesize"], file["timemodified"]))
+                            name = isis_title(module, file["filename"]) if i == 0 and module.get("modname") == "resource" else file["filename"]
+                            all_content.append(PreMediaContainer(file["fileurl"], self, MediaType.document, name, location, file["filesize"], file["timemodified"]))
 
         if config.follow_links is False:
             return all_content
