@@ -209,7 +209,7 @@ _move_lock = Lock()
 
 
 def remove_empty_dirs(directory: Path, stop: Path) -> None:
-    # Clean up folders the old layout left behind, but never the course folder itself
+    # Clean up folders the old layout left behind, up to but excluding the working directory
     while directory != stop and stop in directory.parents:
         try:
             directory.rmdir()
@@ -559,7 +559,7 @@ class MediaContainer:
                 self.path.rename(target)
             except OSError:
                 return False
-            remove_empty_dirs(self.path.parent, self.course.path())
+            remove_empty_dirs(self.path.parent, path())
 
         self.path = target
         return True
