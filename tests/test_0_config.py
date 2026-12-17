@@ -45,7 +45,6 @@ def assert_config_expected(
         assert config.throttle_rate_autorun == throttle_rate_autorun
 
 
-
 def test_config_export() -> None:
     if is_windows:
         return

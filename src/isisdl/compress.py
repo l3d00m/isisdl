@@ -251,7 +251,6 @@ class CompressStatus(Thread):
                 pass
 
     def run(self) -> None:
-        global total_time_for_compression
         try:
             while self._running:
 

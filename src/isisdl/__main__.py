@@ -20,9 +20,9 @@ working directory: {working_dir_location}
 python executable: {python_executable}
 
 database_version = {Config.default("database_version")}
-{has_ffmpeg = }
-{forbidden_chars = }
-{fstype = }
+has_ffmpeg = {has_ffmpeg!r}
+forbidden_chars = {forbidden_chars!r}
+fstype = {fstype!r}
 """)
 
 

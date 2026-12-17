@@ -436,7 +436,6 @@ Please confirm that this is okay. [y/n]""")
 
     from isisdl.backend.crypt import get_credentials
     from isisdl.backend.request_helper import RequestHelper
-    global config
     helper = RequestHelper(get_credentials(["peanuts"]))
 
     def migrate_1_to_2() -> None:
@@ -1213,7 +1212,7 @@ class HumanBytes:
         unit_step = 1024
         unit_step_thresh = unit_step - 0.5
 
-        unit = None
+        unit = unit_labels[0]
         for unit in unit_labels:
             if num < unit_step_thresh:
                 # Only return when under the rounding threshhold

@@ -513,7 +513,7 @@ class MediaContainer:
             self_val = getattr(self, attr)
             other_val = getattr(other, attr)
 
-            acc &= self_val == other_val and type(self_val) == type(other_val)
+            acc &= self_val == other_val and type(self_val) is type(other_val)
 
         return acc
 

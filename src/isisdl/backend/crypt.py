@@ -68,7 +68,6 @@ def get_credentials(alternative_master_passwords: Optional[List[str]] = None) ->
     Prioritizes:
         Cached Password > Environment variable > Database > Input
     """
-    global last_username
     alternative_master_passwords = alternative_master_passwords or []
 
     def prompt_user() -> User:

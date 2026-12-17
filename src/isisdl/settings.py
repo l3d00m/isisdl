@@ -17,7 +17,7 @@ from typing import Any, DefaultDict, Dict, Optional, Set
 import psutil as psutil
 from cryptography.hazmat.primitives.hashes import SHA3_512
 try:
-    from psutil._common import sdiskpart
+    from psutil._common import sdiskpart  # type: ignore[attr-defined]
 except ImportError:  # psutil >= 7.2 moved the named tuples
     from psutil._ntuples import sdiskpart
 from yaml import YAMLError, safe_load
