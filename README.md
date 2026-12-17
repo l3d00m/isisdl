@@ -2,6 +2,11 @@
 
 ![Tests](https://github.com/l3d00m/isisdl/actions/workflows/tests.yml/badge.svg)
 
+> [!CAUTION]
+> **AI-written code.** Almost every change in this fork since upstream 1.3.22 was written by an AI coding assistant
+> (Claude) and only lightly reviewed by a human. Treat it as AI slop: it works for me, but expect bugs, keep backups
+> of anything you care about, and read the code before trusting it.
+
 A downloading utility for [ISIS](https://isis.tu-berlin.de/) of TU-Berlin. Download all your files and videos from ISIS.
 
 > **Fork, last maintained December 2026.** The original repository (Emily3403/isisdl) is no longer available and the
