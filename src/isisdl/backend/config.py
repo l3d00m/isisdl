@@ -129,32 +129,18 @@ def filename_prompt() -> None:
 inconveniences when it comes to working with special characters.
 
 To combat this you can enable a {Style.BRIGHT}safe-mode for file names and paths{Style.RESET_ALL}.
-If enabled, only ASCII letters + digits + "." are permitted as filenames.
-
-In order to maintain the readability of filenames,
-the next character after a whitespace is capitalized.
+If enabled, only ASCII letters, digits, "." and "_" are used; everything else becomes "_".
 
 For example:
-"I am / a \\ wierd 🐧 [filename].png" → "IAmAWierdFilename.png"
+"Woche 1: Einführung & Grundlagen.pdf" -> "Woche_1_Einfuhrung_Grundlagen.pdf"
 
-Would you like to enable this option?
+If disabled, names stay as they are on ISIS. Only characters your filesystem cannot store
+(`{"".join(sorted(c for c in forbidden_chars if c.isprintable()))}`) are replaced by "_".
 
---- Note ---
-The character{"s" if len(forbidden_chars) > 1 else ""} `{forbidden_chars}` {"are" if len(forbidden_chars) > 1 else "is"} always replaced (not supported on a filesystem level).
-
-Changing this option after initial configuration is not supported (yet).
-------------
+Already downloaded files are renamed on the next run when you change this.
 """)
 
-    prev_choice = config.filename_replacing
     bool_prompt("filename_replacing")
-
-    if prev_choice != config.filename_replacing:
-        database_helper.delete_file_table()
-
-    # Version 1.4:
-    #   Auto-Migrate the old filenames to the new ones
-    #   Invalidate caches
 
 
 def throttler_prompt() -> None:
