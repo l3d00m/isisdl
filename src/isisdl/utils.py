@@ -49,6 +49,7 @@ def get_args() -> argparse.Namespace:
 
     parser.add_argument("-t", "--max-num-threads", help="The maximum number of threads to spawn (for downloading files)\n ", type=int, default=3, metavar="{num}")
     parser.add_argument("-d", "--download-rate", help="Limits the download rate to {num} MiB/s\n ", type=float, default=None, metavar="{num}")
+    parser.add_argument("-f", "--force", help="Run even if isis.tu-berlin.de seems unreachable\n ", action="store_true")
 
     operations = parser.add_mutually_exclusive_group()
 
