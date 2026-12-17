@@ -1,8 +1,8 @@
 #!/bin/bash
+set -e
 
-SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
+cd "$(dirname "$(readlink -f "$0")")"
 
-source "$SCRIPT_DIR/venv/bin/activate"
-
-dmypy run src tests
-flake8 src tests
+uv run ruff check
+uv run ruff format --check
+uv run mypy src tests
