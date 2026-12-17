@@ -27,7 +27,7 @@ from isisdl.backend.status import StatusOptions, DownloadStatus, RequestHelperSt
 from isisdl.settings import download_timeout, download_timeout_multiplier, download_static_sleep_time, num_tries_download, status_time, perc_diff_for_checksum, error_text, extern_ignore, \
     log_file_location, datetime_str, regex_is_isis_document, token_queue_download_refresh_rate, download_chunk_size, download_progress_bar_resolution, bandwidth_download_files_mavg_perc
 from isisdl.settings import enable_multithread, discover_num_threads, is_windows, is_macos, is_testing, testing_bad_urls, url_finder, isis_ignore
-from isisdl.utils import User, path, sanitize_name, args, on_kill, database_helper, config, generate_error_message, logger, parse_google_drive_url, get_url_from_gdrive_confirmation, \
+from isisdl.utils import User, path, sanitize_name, args, on_kill, database_helper, config, generate_error_message, parse_google_drive_url, get_url_from_gdrive_confirmation, \
     DownloadThrottler, MediaType, HumanBytes, normalize_url
 from isisdl.utils import calculate_local_checksum
 from isisdl.version import __version__
@@ -690,13 +690,7 @@ class Course:
                     continue
 
                 is_no_download = re.match(".*mod/(?:folder|resource|url)/.*", url) is None
-                if is_no_download:
-                    # No blacklist match
-                    logger.assert_fail(f"""re.match(".*mod/(?:folder|resource|url)/.*", url) is None\n\nCurrent url: {url}""")
-
                 if "contents" not in module and is_no_download:
-                    # Probably the black/white- list didn't match.
-                    logger.assert_fail(f'"contents not in file\n\nCurrent url: {url}')
                     continue
 
                 if "contents" in module:
@@ -1062,7 +1056,6 @@ def check_for_conflicts_in_files(files: List[MediaContainer]) -> List[MediaConta
                 final_list.append(file)
 
         else:
-            logger.assert_fail(f"conflict: {[{x: getattr(item, x) for x in item.__slots__} for item in conflict]}")
             continue
 
     # Finally filter the remaining files based on the url
@@ -1147,29 +1140,10 @@ class CourseDownloader:
 
         CourseDownloader.containers = containers
 
-        # Log the metadata
-        conf = config.to_dict()
-        del conf["password"]
-
-        logger.post({
-            "num_g_files": len(collapsed_containers),
-            "num_c_files": len(collapsed_containers),
-
-            "total_g_bytes": sum((item.size for item in collapsed_containers)),
-            "total_c_bytes": sum((item.size for item in collapsed_containers)),
-
-            "course_ids": sorted([course.course_id for course in helper._courses]),
-
-            "config": conf,
-        })
-
         if not any(item.should_download for row in containers.values() for item in row):
             for row in containers.values():
                 for item in row:
                     item._done = True
-
-            if not (config.telemetry_policy is False or is_testing):
-                logger.done.get()
 
             self.message_what_did_i_do(collapsed_containers)
             return

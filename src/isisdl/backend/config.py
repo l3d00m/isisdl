@@ -11,7 +11,7 @@ from isisdl.backend.crypt import get_credentials, store_user
 from isisdl.backend.request_helper import RequestHelper, SessionWithKey
 from isisdl.settings import is_online, error_text, forbidden_chars
 from isisdl.settings import is_windows, systemd_timer_file_location, working_dir_location
-from isisdl.utils import get_input, User, clear, config, on_kill, remove_systemd_timer, logger, install_systemd_timer, database_helper, sanitize_name
+from isisdl.utils import get_input, User, clear, config, on_kill, remove_systemd_timer, install_systemd_timer, database_helper, sanitize_name
 
 was_in_configuration = False
 
@@ -258,7 +258,6 @@ If you do have systemd installed, please submit a bug-report at
 https://github.com/Emily3403/isisdl/issues
 
 Press enter to continue.""")
-        logger.assert_fail("Systemd not installed")
         input()
         return
 
@@ -302,19 +301,6 @@ Do you want to store the password unencrypted?
                 input()
 
         install_systemd_timer()
-
-
-def telemetry_data_prompt() -> None:
-    clear()
-    print("""In order to ensure that all courses and files are downloaded correctly I would like
-to collect some metadata from your courses, setup and configuration of isisdl.
-
-I've previously relied on assertions and users reporting these assertions on github.
-This system is really inconvenient for both parties and wastes a lot of time.
-
-If you allow it, the program `isisdl` will automatically contact a server when it can report something.
-""")
-    bool_prompt("telemetry_policy")
 
 
 def _list_prompt(is_whitelist: bool) -> Union[List[int], bool]:
@@ -687,7 +673,6 @@ def init_wizard() -> None:
     filename_prompt()
     full_filename_prompt()
     timer_prompt()
-    telemetry_data_prompt()
 
     was_in_configuration = False
     print("Thank you for your time - everything is saved!\n")

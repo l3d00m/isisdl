@@ -152,10 +152,8 @@ class DatabaseHelper:
             else:
                 data = json.loads(_data[0])
 
-            data.append(url)
-            if len(data) != len(set(data)):
-                from isisdl.utils import logger
-                logger.assert_fail("len(data) != len(set(data))")
+            if url not in data:
+                data.append(url)
 
             self.cur.execute("INSERT OR REPLACE INTO json_strings VALUES (?, ?)", ("bad_url_cache", json.dumps(data)))
             self.con.commit()

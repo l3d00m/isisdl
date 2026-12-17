@@ -4,11 +4,9 @@ from __future__ import annotations
 import argparse
 import atexit
 import colorama
-import distro as distro
 import enum
 import json
 import os
-import platform
 import random
 import re
 import shutil
@@ -26,7 +24,6 @@ from functools import wraps
 from itertools import repeat
 from pathlib import Path
 from queue import PriorityQueue, Queue, Full, Empty
-from requests import Session
 from threading import Thread
 from typing import Callable, List, Tuple, Dict, Any, Set, cast, Iterable, NoReturn, TYPE_CHECKING, DefaultDict
 from typing import Optional, Union
@@ -34,13 +31,12 @@ from urllib.parse import unquote, parse_qs, urlparse
 
 from isisdl import settings
 from isisdl.backend.database_helper import DatabaseHelper
-from isisdl.settings import download_chunk_size, token_queue_download_refresh_rate, forbidden_chars, replace_dot_at_end_of_dir_name, force_filesystem, has_ffmpeg, fstype, log_file_location, \
+from isisdl.settings import download_chunk_size, token_queue_download_refresh_rate, forbidden_chars, replace_dot_at_end_of_dir_name, force_filesystem, log_file_location, \
     source_code_location
 from isisdl.settings import working_dir_location, is_windows, checksum_algorithm, checksum_num_bytes, example_config_file_location, config_dir_location, database_file_location, status_time, \
     discover_num_threads, status_progress_bar_resolution, download_progress_bar_resolution, config_file_location, is_first_time, is_autorun, parse_config_file, lock_file_location, \
     enable_lock, error_directory_location, systemd_dir_location, master_password, is_testing, systemd_timer_file_location, systemd_service_file_location, export_config_file_location, \
     python_executable, is_static, enable_multithread, subscribe_num_threads, subscribed_courses_file_location, error_text, token_queue_refresh_rate
-from isisdl.version import __version__
 
 if TYPE_CHECKING:
     from isisdl.backend.status import Status
@@ -81,7 +77,7 @@ def get_args() -> argparse.Namespace:
         os._exit(int(ex.code or 1))
 
 
-removed_config_keys = {"update_policy"}
+removed_config_keys = {"update_policy", "telemetry_policy"}
 
 
 class Config:
@@ -100,7 +96,6 @@ class Config:
     timer_enable: bool
     throttle_rate: Optional[int]
     throttle_rate_autorun: Optional[int]
-    telemetry_policy: bool
     database_version: int
     absolute_path_filename: bool
 
@@ -124,7 +119,6 @@ class Config:
         "timer_enable": True,
         "throttle_rate": None,
         "throttle_rate_autorun": None,
-        "telemetry_policy": True,
         "absolute_path_filename": False,
         "database_version": 2,
 
@@ -217,7 +211,6 @@ class Config:
         fail("timer_enable", bool)
         fail("throttle_rate", int, True)
         fail("throttle_rate_autorun", int, True)
-        fail("telemetry_policy", bool)
         fail("database_version", int)
         fail("absolute_path_filename", bool)
 
@@ -254,7 +247,7 @@ def encode_yaml(st: Union[bool, str, int, None, Dict[int, str]]) -> str:
 
 def generate_config_str(
     working_dir_location: str, database_file_location: str, master_password: str, filename_replacing: bool, download_videos: bool, whitelist: Optional[List[int]], blacklist: Optional[List[int]],
-    throttle_rate: Optional[int], throttle_rate_autorun: Optional[int], telemetry_policy: bool, status_time: float, video_size_discover_num_threads: int,
+    throttle_rate: Optional[int], throttle_rate_autorun: Optional[int], status_time: float, video_size_discover_num_threads: int,
     status_progress_bar_resolution: int, download_progress_bar_resolution: int, force_filesystem: Optional[str], make_subdirs: bool, follow_links: bool, absolute_path_filename: bool
 ) -> str:
     return f"""---
@@ -324,11 +317,6 @@ throttle_rate: {encode_yaml(throttle_rate)}
 throttle_rate_autorun: {encode_yaml(throttle_rate_autorun)}
 
 
-# Should telemetry data be collected?
-# Possible values {{"true", "false"}}
-telemetry_policy: {encode_yaml(telemetry_policy)}
-
-
 # Force a filesystem
 # Possible values {{null, ext, ext2, ext3, ext4, btrfs, exfat, fat32, vfat, ntfs, hfs, hfsplus}}
 force_filesystem: {force_filesystem}
@@ -352,7 +340,7 @@ download_progress_bar_resolution: {download_progress_bar_resolution}
 def generate_default_config_str() -> str:
     return generate_config_str(
         working_dir_location, database_file_location, master_password, Config.default("filename_replacing"), Config.default("download_videos"), Config.default("whitelist"),
-        Config.default("blacklist"), Config.default("throttle_rate"), Config.default("throttle_rate_autorun"), Config.default("telemetry_policy"), status_time,
+        Config.default("blacklist"), Config.default("throttle_rate"), Config.default("throttle_rate_autorun"), status_time,
         discover_num_threads, status_progress_bar_resolution, download_progress_bar_resolution, force_filesystem, Config.default("make_subdirs"), Config.default("follow_links"),
         Config.default("absolute_path_filename")
     )
@@ -361,7 +349,7 @@ def generate_default_config_str() -> str:
 def generate_current_config_str() -> str:
     return generate_config_str(
         working_dir_location, database_file_location, master_password, config.filename_replacing, config.download_videos, config.whitelist, config.blacklist, config.throttle_rate,
-        config.throttle_rate_autorun, config.telemetry_policy, status_time, discover_num_threads, status_progress_bar_resolution, download_progress_bar_resolution,
+        config.throttle_rate_autorun, status_time, discover_num_threads, status_progress_bar_resolution, download_progress_bar_resolution,
         force_filesystem, config.make_subdirs, config.follow_links, config.absolute_path_filename
     )
 
@@ -608,7 +596,6 @@ def is_h265(file: Path) -> Optional[bool]:
         return None
 
     if "codec_name" not in video_stream:
-        logger.assert_fail('"codec_name" not in video_stream')
         return None
 
     return bool(video_stream["codec_name"] == "hevc")
@@ -1107,89 +1094,6 @@ def unsubscribe_from_courses() -> None:
     config.auto_subscribed_courses = now_courses or None
 
 
-class DataLogger(Thread):
-    """
-    What to log:
-
-    System:
-      × Hardware info
-      ? Software info
-      × isisdl version
-
-
-    From ISIS:
-      × Username
-        How many courses
-        How
-
-
-    """
-
-    s: Session
-    messages: Queue[Union[str, Dict[str, Any]]]
-    done: Queue[None]  # Used to communicate
-    generic_msg: Dict[str, Any]
-
-    __slots__ = tuple(__annotations__)
-
-    def __init__(self) -> None:
-        self.s = Session()
-        self.messages = Queue()
-        self.done = Queue()
-        self.generic_msg = {
-            "username": User.sanitize_name(config.username),
-            "OS": platform.system(),
-            "OS_spec": distro.id(),
-            "version": __version__,
-            "database_version": Config.default("database_version"),
-            "has_ffmpeg": has_ffmpeg,
-            "forbidden_chars": list(forbidden_chars),
-            "fstype": fstype,
-            "is_static": is_static,
-            "time": int(time.time()),
-            "is_first_time": is_first_time,
-        }
-
-        super().__init__(daemon=True)
-        self.start()
-
-    def run(self) -> None:
-        try:
-            while True:
-                item = self.messages.get()
-                try:
-                    self.s.post("http://49.12.42.246/isisdl/", json=item)
-                except Exception:
-                    return
-
-                self.done.put(None)
-        except Exception as ex:
-            generate_error_message(ex)
-
-    def message(self, msg: Union[str, Dict[str, Any]]) -> None:
-        if config.telemetry_policy is False or is_testing:
-            return
-
-        deliver = self.generic_msg.copy()
-        deliver["message"] = msg
-        self.messages.put(deliver)
-
-    def assert_fail(self, msg: str) -> None:
-        self.message(f"Assertion failed: {msg}")
-
-    def post(self, msg: Dict[str, Any]) -> None:
-        if config.telemetry_policy is False or is_testing:
-            return
-
-        deliver = self.generic_msg.copy()
-        deliver.update(msg)
-
-        self.messages.put(deliver)
-
-    def set_username(self, name: str) -> None:
-        self.generic_msg["username"] = User.sanitize_name(name)
-
-
 # Represents a granted token. A download may only download as much as defined in num_bytes.
 class Token:
     num_bytes: int = download_chunk_size
@@ -1393,5 +1297,3 @@ args = get_args()
 database_helper = DatabaseHelper()
 bad_urls = database_helper.get_bad_urls()
 config = Config()
-
-logger = DataLogger()

@@ -7,7 +7,7 @@ from yaml import safe_load
 from isisdl.backend.crypt import decryptor
 from isisdl.backend.request_helper import RequestHelper
 from isisdl.utils import config, User, export_config, startup
-from isisdl.backend.config import authentication_prompt, update_policy_prompt, whitelist_prompt, filename_prompt, throttler_prompt
+from isisdl.backend.config import authentication_prompt, whitelist_prompt, filename_prompt, throttler_prompt
 from isisdl.settings import export_config_file_location, master_password, env_var_name_username, env_var_name_password, is_windows
 
 
@@ -23,8 +23,6 @@ def assert_config_expected(
         filename_replacing: Optional[Any] = None,
         throttle_rate: Optional[Any] = None,
         throttle_rate_autorun: Optional[Any] = None,
-        update_policy: Optional[Any] = None,
-        telemetry_policy: Optional[Any] = None,
         **_: Any) -> None:
     from isisdl.utils import config
 
@@ -46,11 +44,6 @@ def assert_config_expected(
     if throttle_rate_autorun is not None:
         assert config.throttle_rate_autorun == throttle_rate_autorun
 
-    if update_policy is not None:
-        assert config.update_policy == update_policy
-
-    if telemetry_policy is not None:
-        assert config.telemetry_policy == telemetry_policy
 
 
 def test_config_export() -> None:
@@ -72,7 +65,7 @@ def test_config_backup() -> None:
 
     config.password = "1"
     config.throttle_rate = 4
-    config.telemetry_policy = not config.telemetry_policy
+    config.download_videos = not config.download_videos
 
     config.restore_backup()
     assert_config_expected(**current_config)
@@ -121,17 +114,6 @@ def test_config_authentication_prompt_no_pw(monkeypatch: Any, user: User) -> Non
 def test_config_authentication_prompt_with_pw(monkeypatch: Any, user: User) -> None:
     config.start_backup()
     authentication_prompt_with_password(monkeypatch, user.username, user.password, generate_random_string())
-    config.restore_backup()
-
-
-def test_update_policy_prompt(monkeypatch: Any) -> None:
-    config.start_backup()
-
-    monkeypatch.setattr("builtins.input", lambda _=None: "2")
-    config.update_policy = "notify_pip"
-    update_policy_prompt()
-    assert config.update_policy == "install_github"
-
     config.restore_backup()
 
 
