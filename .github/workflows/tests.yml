@@ -5,47 +5,32 @@ on:
   - pull_request
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run mypy src tests
+
   test:
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         os: [ ubuntu-latest, windows-latest ]
-        python-version: [ '3.9', '3.11', '3.13', '3.14' ]
+        python-version: [ '3.12', '3.13', '3.14' ]
 
     steps:
-    - uses: actions/checkout@v4
-
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v5
-      with:
-        python-version: ${{ matrix.python-version }}
-
-    - name: Setup venv and pip
-      run: |
-        python3 -m ensurepip
-        python3 -m pip -V
-        python3 -m venv venv
-
-    - name: Setup environment (Unix)
-      if: runner.os != 'Windows'
-      run: source venv/bin/activate
-
-    - name: Setup environment (Windows)
-      if: runner.os == 'Windows'
-      run: .\\venv\\Scripts\\activate.bat
-
-    - name: Install the package
-      run: python3 -m pip install -e ".[testing]"
-
-    - name: Run pytest
-      run: pytest tests -vvv
-      env:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: uv sync --locked
+      # Tests that log in to ISIS are skipped unless these secrets are set
+      - run: uv run pytest tests -vv
+        env:
           ISISDL_ACTUAL_USERNAME: ${{ secrets.USERNAME }}
           ISISDL_ACTUAL_PASSWORD: ${{ secrets.PASSWORD }}
-
-
-    - name: Run mypy
-      run: mypy src tests
-
-    - name: Run flake8
-      run: flake8 src tests

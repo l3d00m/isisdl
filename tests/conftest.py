@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from pytest import fixture
+from pytest import fixture, skip
 
 from isisdl.backend.database_helper import DatabaseHelper
 from isisdl.backend.request_helper import RequestHelper
@@ -17,8 +17,8 @@ def pytest_configure() -> None:
 @fixture(scope="session")
 def user() -> User:
     username, password = os.getenv("ISISDL_ACTUAL_USERNAME"), os.getenv("ISISDL_ACTUAL_PASSWORD")
-    assert username is not None
-    assert password is not None
+    if not username or not password:
+        skip("needs ISISDL_ACTUAL_USERNAME and ISISDL_ACTUAL_PASSWORD")
 
     return User(username, password)
 
