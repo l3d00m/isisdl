@@ -30,7 +30,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: uv sync --locked
       # Tests that log in to ISIS are skipped unless these secrets are set
-      - run: uv run pytest tests -vv
+      - run: uv run pytest -vv
         env:
           ISISDL_ACTUAL_USERNAME: ${{ secrets.USERNAME }}
           ISISDL_ACTUAL_PASSWORD: ${{ secrets.PASSWORD }}

@@ -67,3 +67,6 @@ warn_unused_ignores = false
 show_error_context = true
 show_column_numbers = true
 pretty = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

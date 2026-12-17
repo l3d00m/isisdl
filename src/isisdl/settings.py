@@ -311,24 +311,9 @@ is_online = check_online()
 # Check if the user is executing the library for the first time → .state.db should be missing
 is_first_time = not os.path.exists(os.path.join(working_dir_location, database_file_location))
 
-# --- Test options ---
-
-# Yes, changing behaviour when testing is evil. But I'm doing so in order to protect my `~/isisdl` directory.
+# Tests redirect HOME (see tests/conftest.py); only the status output is silenced here.
 is_testing = "pytest" in sys.modules
 if is_testing:
-    _working_dir_location = working_dir_location
-    _config_dir_location = config_dir_location
-    _config_file_location = config_file_location
-    _example_config_file_location = example_config_file_location
-    _export_config_file_location = export_config_file_location
-    _status_time = status_time
-
-    working_dir_location = os.path.join(os.path.expanduser("~"), "testisisdl")
-    config_dir_location = os.path.join(os.path.expanduser("~"), ".config", "testisisdl")
-    example_config_file_location = os.path.join(config_dir_location, "example.yaml")
-    export_config_file_location = os.path.join(config_dir_location, "export.yaml")
-    config_file_location = os.path.join(config_dir_location, "config.yaml")
-
     status_time = 1000000
 
 # Environment variables are checked when authenticating

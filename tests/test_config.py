@@ -2,6 +2,7 @@ import random
 import string
 from typing import Any
 
+import pytest
 from yaml import safe_load
 
 from isisdl.backend.config import authentication_prompt, filename_prompt, throttler_prompt, whitelist_prompt
@@ -46,10 +47,8 @@ def assert_config_expected(
         assert config.throttle_rate_autorun == throttle_rate_autorun
 
 
+@pytest.mark.skipif(is_windows, reason="--export-config is not available on Windows")
 def test_config_export() -> None:
-    if is_windows:
-        return
-
     startup()
     export_config()
 

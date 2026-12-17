@@ -6,12 +6,6 @@ from cryptography.hazmat.primitives.hashes import SHA3_512
 
 from isisdl.backend.database_helper import DatabaseHelper
 from isisdl.settings import (
-    _config_dir_location,
-    _config_file_location,
-    _example_config_file_location,
-    _export_config_file_location,
-    _status_time,
-    _working_dir_location,
     checksum_algorithm,
     checksum_num_bytes,
     config_dir_location,
@@ -54,7 +48,7 @@ from isisdl.utils import Config
 
 
 def test_settings() -> None:
-    assert working_dir_location == os.path.join(os.path.expanduser("~"), "testisisdl")
+    assert working_dir_location == os.path.join(os.path.expanduser("~"), "isisdl")
     assert database_file_location == os.path.join(".state.db")
 
     assert lock_file_location == ".lock"
@@ -89,7 +83,7 @@ def test_settings() -> None:
     assert 1 <= token_queue_download_refresh_rate <= 5
     assert 0.01 <= throttler_low_prio_sleep_time <= 1
 
-    assert config_dir_location == os.path.join(os.path.expanduser("~"), ".config", "testisisdl")
+    assert config_dir_location == os.path.join(os.path.expanduser("~"), ".config", "isisdl")
     assert config_file_location == os.path.join(config_dir_location, "config.yaml")
     assert example_config_file_location == os.path.join(config_dir_location, "example.yaml")
     assert export_config_file_location == os.path.join(config_dir_location, "export.yaml")
@@ -103,12 +97,6 @@ def test_settings() -> None:
 
     assert enable_multithread is True
 
-    assert _working_dir_location == os.path.join(os.path.expanduser("~"), "isisdl")
-    assert _config_dir_location == os.path.join(os.path.expanduser("~"), ".config", "isisdl")
-    assert _config_file_location == os.path.join(_config_dir_location, "config.yaml")
-    assert _example_config_file_location == os.path.join(_config_dir_location, "example.yaml")
-    assert _export_config_file_location == os.path.join(_config_dir_location, "export.yaml")
-    assert 0.1 <= _status_time <= 1
     assert status_time == 1000000
 
 

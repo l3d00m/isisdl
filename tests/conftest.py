@@ -1,16 +1,24 @@
 import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
-from pytest import fixture, skip
+# isisdl resolves its paths at import time, so point HOME at a scratch dir first.
+_home = tempfile.mkdtemp(prefix="isisdl-test-home-")
+for var in ("HOME", "USERPROFILE"):
+    os.environ[var] = _home
+for var in ("XDG_DATA_HOME", "XDG_CONFIG_HOME", "ISISDL_USERNAME", "ISISDL_PASSWORD"):
+    os.environ.pop(var, None)
 
-from isisdl.backend.database_helper import DatabaseHelper
-from isisdl.backend.request_helper import RequestHelper
-from isisdl.utils import User, path, startup
+from pytest import fixture, skip  # noqa: E402
+
+from isisdl.backend.database_helper import DatabaseHelper  # noqa: E402
+from isisdl.backend.request_helper import RequestHelper  # noqa: E402
+from isisdl.utils import User, path, startup  # noqa: E402
 
 
 def pytest_configure() -> None:
-    assert path() == Path(os.path.expanduser("~"), "testisisdl")
+    assert path() == Path(_home, "isisdl")
     startup()
 
 
@@ -33,5 +41,4 @@ def database_helper() -> Any:
 
 @fixture(scope="session")
 def request_helper(user: User) -> Any:
-    helper = RequestHelper(user)
-    yield helper
+    return RequestHelper(user)
