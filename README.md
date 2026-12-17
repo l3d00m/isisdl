@@ -91,8 +91,8 @@ with `vlc` (see the `--stream` option), or if you want to start watching videos 
 ```shell
 uv sync
 uv run isisdl --help
-uv run pytest tests        # tests that log in need ISISDL_ACTUAL_USERNAME / ISISDL_ACTUAL_PASSWORD
-./checkCode.sh             # ruff + mypy
+uv run pytest              # tests that log in need ISISDL_ACTUAL_USERNAME / ISISDL_ACTUAL_PASSWORD
+uv run ruff check && uv run ruff format --check && uv run mypy src tests
 ```
 
 The tests run on Linux and Windows with Python 3.12 to 3.14.
