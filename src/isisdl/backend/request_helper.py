@@ -261,8 +261,8 @@ class PreMediaContainer:
         self.course = course
         self.media_type = media_type
         self.is_cached = database_helper.know_url(url, course.course_id) is not True
+        # Folders are only created once a file is written into them
         self.parent_path = course.path(*(part for part in parts if part))
-        self.parent_path.mkdir(parents=True, exist_ok=True)
 
     def __str__(self) -> str:
         return f"{self._name}: {self.course}"
@@ -523,6 +523,7 @@ class MediaContainer:
         self.checksum = other.checksum
 
         if self.path != other.path:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
             self.path.unlink(missing_ok=True)
             os.link(other.path, self.path)
 
@@ -647,6 +648,7 @@ class MediaContainer:
                 self.media_type = MediaType.corrupted
                 database_helper.add_bad_url(self.url)
 
+                self.path.parent.mkdir(parents=True, exist_ok=True)
                 with self.path.open("wb"):
                     pass
 
@@ -659,6 +661,7 @@ class MediaContainer:
 
             # We copy in chunks so the download rate can be limited. This could also be done with `shutil.copyfileobj(...)`
             complete = False
+            self.path.parent.mkdir(parents=True, exist_ok=True)
             with self.path.open("wb") as f:
                 while not self._stop:
                     token = throttler.get(self.path)
@@ -745,10 +748,6 @@ class Course:
 
         if was_in_configuration is False and self.ok:
             os.makedirs(self.path(), exist_ok=True)
-
-            if config.make_subdirs:
-                for item in MediaType.list_dirs():
-                    os.makedirs(self.path(item), exist_ok=True)
 
     def download_documents(self, helper: RequestHelper) -> list[PreMediaContainer]:
         content = helper.post_REST("core_course_get_contents", {"courseid": self.course_id})
@@ -1226,11 +1225,13 @@ class CourseDownloader:
 
             for container in collapsed_containers:
                 if container.should_download:
+                    container.path.parent.mkdir(parents=True, exist_ok=True)
                     container.path.open("w").close()
                 else:
                     for con in container._links:
                         if con.should_download:
                             if not container.path.exists():
+                                container.path.parent.mkdir(parents=True, exist_ok=True)
                                 container.path.open("w").close()
 
                             con.hardlink(container)

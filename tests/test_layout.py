@@ -49,6 +49,7 @@ def test_relocate_never_overwrites() -> None:
     course = Course("c", "Layout Test", "Layout Test", 4242)
     pre = PreMediaContainer("https://isis.tu-berlin.de/n", course, MediaType.document, "Taken.pdf", "02 Woche 2/", 5, 1)
     occupied = pre.parent_path / sanitize_name("Taken.pdf", False)
+    occupied.parent.mkdir(parents=True, exist_ok=True)
     occupied.write_bytes(b"keep")
     old = course.path("other.pdf")
     old.write_bytes(b"mine!")

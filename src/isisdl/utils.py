@@ -16,7 +16,7 @@ import time
 import traceback
 import unicodedata
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from functools import wraps
@@ -1109,10 +1109,6 @@ class MediaType(enum.Enum):
             return "corrupted file"
 
         raise AssertionError()
-
-    @staticmethod
-    def list_dirs() -> Iterable[str]:
-        return "Videos", "Extern"
 
 
 # Copied and adapted from https://stackoverflow.com/a/63839503
