@@ -68,6 +68,12 @@ there is planned support for youtube, prezi, doi and some more libraries.
 
 *Note*: If you have a specific url you would like to have downloaded, feel free to submit an issue.
 
+### Organized like the course page
+
+Files are sorted into one folder per ISIS section (for example `03 Woche 1`), and each file is named after the title
+shown in ISIS rather than the uploader's file name. Files downloaded by an older version are moved into this layout on
+the next run; nothing is downloaded again.
+
 ### Compression of videos
 
 `isisdl` also includes a very convenient frontend for `ffmpeg`.
