@@ -292,6 +292,9 @@ def parse_config_file() -> DefaultDict[str, Any]:
     return defaultdict(lambda: None)
 
 
+# This is a constant to be overwritten for debugging purposes from the config file
+force_filesystem: Optional[str] = None
+
 # Parse the config file into the globals if on Posix
 if not is_windows:
     data = parse_config_file()
@@ -300,6 +303,14 @@ if not is_windows:
         for k, v in data.items():
             if k == "working_dir_location" and v.startswith("~/"):
                 v = os.path.expanduser(v)
+
+            # Older generated configs used this name for discover_num_threads
+            if k == "video_size_discover_num_threads":
+                k = "discover_num_threads"
+
+            # Older generated configs wrote a bare None, which YAML reads as a string
+            if k == "force_filesystem" and v in {"None", "null", ""}:
+                v = None
 
             if k in _globs:
                 _globs[k] = v
@@ -393,8 +404,6 @@ _fs_forbidden_chars: Dict[str, Set[str]] = {
     "apfs": macos_forbidden_chars,
 }
 
-# This is a constant to be overwritten for debugging purposes from the config file
-force_filesystem: Optional[str] = None
 fstype = None
 
 if _path in _mount_partitions:
@@ -406,7 +415,7 @@ if _path in _mount_partitions:
     if _mount_partitions[_path].fstype == "fuseblk":
         if force_filesystem is None and shutil.which("lsblk") is None:
             print(f"{error_text} I could not find the `lsblk` binary in your PATH. Please install it or provide a filesystem in the config file.")
-        else:
+        elif shutil.which("lsblk") is not None:
             fstype = subprocess.check_output(f'lsblk -no fstype "$(findmnt --target "{_path}" -no SOURCE)"', shell=True).decode().strip()
 
     else:

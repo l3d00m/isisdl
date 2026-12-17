@@ -78,7 +78,7 @@ def get_args() -> argparse.Namespace:
         os._exit(int(ex.code or 1))
 
 
-removed_config_keys = {"update_policy", "telemetry_policy"}
+removed_config_keys = {"update_policy", "telemetry_policy", "video_size_discover_num_threads"}
 
 
 class Config:
@@ -248,7 +248,7 @@ def encode_yaml(st: Union[bool, str, int, None, Dict[int, str]]) -> str:
 
 def generate_config_str(
     working_dir_location: str, database_file_location: str, master_password: str, filename_replacing: bool, download_videos: bool, whitelist: Optional[List[int]], blacklist: Optional[List[int]],
-    throttle_rate: Optional[int], throttle_rate_autorun: Optional[int], status_time: float, video_size_discover_num_threads: int,
+    throttle_rate: Optional[int], throttle_rate_autorun: Optional[int], status_time: float, discover_num_threads: int,
     status_progress_bar_resolution: int, download_progress_bar_resolution: int, force_filesystem: Optional[str], make_subdirs: bool, follow_links: bool, absolute_path_filename: bool
 ) -> str:
     return f"""---
@@ -320,12 +320,12 @@ throttle_rate_autorun: {encode_yaml(throttle_rate_autorun)}
 
 # Force a filesystem
 # Possible values {{null, ext, ext2, ext3, ext4, btrfs, exfat, fat32, vfat, ntfs, hfs, hfsplus}}
-force_filesystem: {force_filesystem}
+force_filesystem: {encode_yaml(force_filesystem)}
 
 
 # Number of threads to use when discovering video file sizes (ISIS does not offer an API).
 # Possible values {{any integer > 0}}
-video_size_discover_num_threads: {video_size_discover_num_threads}
+discover_num_threads: {discover_num_threads}
 
 
 # The resolution of any ordinary status has.
