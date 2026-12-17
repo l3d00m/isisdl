@@ -548,66 +548,72 @@ class MediaContainer:
         if is_stream:
             throttler.start_stream(self.path)
 
-        download = session.get_(self.download_url, params=session.token_params(self.download_url), stream=True)
+        try:
+            download = session.get_(self.download_url, params=session.token_params(self.download_url), stream=True)
 
-        if download is None or not download.ok:
-            if download is not None:
-                download.close()
+            if download is None or not download.ok:
+                if download is not None:
+                    download.close()
 
-            self.size = 0
-            self.current_size = None
-            self.media_type = MediaType.corrupted
-            self._done = True
+                self.current_size = None
+                self._done = True
 
-            if self.media_type != MediaType.video:
-                # The video server is sometimes unreliable but it _should_ always work. So don't add these url's
+                # The video server is sometimes unreliable but it _should_ always work, so retry videos on the next run
+                if self.media_type == MediaType.video:
+                    return False
+
+                self.size = 0
+                self.media_type = MediaType.corrupted
                 database_helper.add_bad_url(self.url)
 
+                with self.path.open("wb"):
+                    pass
+
+                for link in self._links:
+                    if link.should_download:
+                        link.hardlink(self)
+
+                self.dump()
+                return False
+
+            # We copy in chunks so the download rate can be limited. This could also be done with `shutil.copyfileobj(...)`
+            complete = False
             with self.path.open("wb") as f:
-                pass
+                while not self._stop:
+                    token = throttler.get(self.path)
 
-            for link in self._links:
-                if link.should_download:
-                    link.hardlink(self)
+                    i = 0
+                    while i < num_tries_download:
+                        try:
+                            new = download.raw.read(token.num_bytes, decode_content=True)
+                            break
 
-            self.dump()
-            return False
-
-        # We copy in chunks so the download rate can be limited. This could also be done with `shutil.copyfileobj(…)`
-        with self.path.open("wb") as f:
-            while True:
-                token = throttler.get(self.path)
-
-                i = 0
-                while i < num_tries_download:
-                    try:
-                        new = download.raw.read(token.num_bytes, decode_content=True)
+                        except Exception:
+                            i += 1
+                    else:
                         break
 
-                    except Exception:
-                        i += 1
-                else:
-                    break
+                    if not new:
+                        complete = True
+                        break
 
-                if not new:
-                    # No file left
-                    break
+                    f.write(new)
+                    self.current_size += len(new)
 
-                f.write(new)
-                self.current_size += len(new)
+            download.close()
 
-        if self.media_type == MediaType.corrupted:
-            with self.path.open("wb"):
-                # Reopen the file such that previous content is ignored.
-                pass
+        finally:
+            if is_stream:
+                throttler.end_stream()
 
-        if is_stream:
-            throttler.end_stream()
-
-        download.close()
+        if not complete:
+            # Interrupted or the connection died: drop the partial file so the next run retries it
+            self.path.unlink(missing_ok=True)
+            self._done = True
+            return False
 
         # Only register the file after successfully downloading it.
-        if is_testing and self.media_type != MediaType.corrupted:
+        if is_testing:
             assert self.size * (1 - perc_diff_for_checksum) <= self.path.stat().st_size <= self.size * (1 + perc_diff_for_checksum), self.path
 
         self.size = self.path.stat().st_size
