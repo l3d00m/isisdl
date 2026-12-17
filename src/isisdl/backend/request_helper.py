@@ -205,6 +205,19 @@ class SessionWithKey(Session):
         return "~Session~"
 
 
+_move_lock = Lock()
+
+
+def remove_empty_dirs(directory: Path, stop: Path) -> None:
+    # Clean up folders the old layout left behind, but never the course folder itself
+    while directory != stop and stop in directory.parents:
+        try:
+            directory.rmdir()
+        except OSError:
+            return
+        directory = directory.parent
+
+
 def section_dir_name(section: dict[str, Any]) -> str:
     # Prefix the section number so folders sort like the course page
     name = unescape(str(section.get("name") or "")).replace("/", " ").strip()
@@ -339,7 +352,7 @@ class MediaContainer:
         try:
             maybe_container = MediaContainer.from_dump(container.url, container.course)
             if isinstance(maybe_container, MediaContainer):
-                return maybe_container
+                return maybe_container.relocate(container)
 
             elif maybe_container is False:
                 return None
@@ -515,6 +528,40 @@ class MediaContainer:
 
         self.dump()
         self._done = True
+
+    def relocate(self, pre: PreMediaContainer) -> MediaContainer:
+        """Moves a known file to where the current layout and ISIS title put it."""
+        name = pre._name or self._name
+        target = pre.parent_path.joinpath(sanitize_name(name, False))
+        if target == self.path:
+            return self
+
+        with _move_lock:
+            if self.move_to(target):
+                self._name = name
+                self.dump()
+
+        return self
+
+    def move_to(self, target: Path) -> bool:
+        # Only ever touch files inside the working directory; the database stores absolute paths
+        root = path().resolve()
+        if root not in self.path.resolve().parents or root not in target.resolve().parents:
+            return False
+
+        # Never overwrite: an occupied target is left to the conflict resolution
+        if target != self.path and self.path.is_file():
+            if target.exists():
+                return False
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                self.path.rename(target)
+            except OSError:
+                return False
+            remove_empty_dirs(self.path.parent, self.course.path())
+
+        self.path = target
+        return True
 
     def dump(self) -> MediaContainer:
         database_helper.add_pre_container(self)
@@ -1096,8 +1143,11 @@ def check_for_conflicts_in_files(files: list[MediaContainer]) -> list[MediaConta
             # Only unique sizes
             for i, file in enumerate(conflict):
                 basename, ext = os.path.splitext(file._name)
-                file._name = basename + f".{i}" + ext
-                file.path = file.path.parent.joinpath(sanitize_name(file._name, False))
+                new_name = basename + f".{i}" + ext
+                target = file.path.parent.joinpath(sanitize_name(new_name, False))
+                with _move_lock:
+                    file.move_to(target)
+                file.path, file._name = target, new_name
                 file.dump()
                 final_list.append(file)
 
