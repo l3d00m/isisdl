@@ -9,10 +9,10 @@ _isisdl()
     COMPREPLY=()
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD-1]}"
-    opts="-h -v -t -d \
-      --help --version --max-num-threads --download-rate \
+    opts="-h -v -t -d -f \
+      --help --version --max-num-threads --download-rate --force \
       --init --config --sync --compress \
-      --export-config --stream --update \
+      --export-config --stream \
       --delete-bad-urls --download-diff"
 
     if [[ ${prev} == --download-diff ]] ; then

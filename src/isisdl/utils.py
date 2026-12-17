@@ -380,63 +380,35 @@ def startup() -> None:
                 f.write(f"# You probably want to start by copying {example_config_file_location} and adapting it.\n")
 
     if not is_windows and not is_static:
-        # Install completions if they don't exist already
-        user_dir = os.path.expanduser("~")
+        install_completions()
 
-        if shutil.which("zsh") is not None:
-            default_path = f"{user_dir}/.local/share/zsh/site-functions"
-            whitelist_paths = [
-                f"{user_dir}/.oh-my-zsh/completions",
-                f"{user_dir}/.oh-my-zsh/custom/plugins/zsh-completions/src",
-            ]
 
-            # Since the session is interactive it might contain stuff like neofetch etc.
-            rand_string = "".join(random.choice(string.ascii_letters) for _ in range(32))
-            fpath = subprocess.check_output(["zsh", "-c", "-i", f"echo {rand_string}; echo $FPATH"]) \
-                .decode().split(rand_string)[-1].strip().split(":")
+def install_completions() -> None:
+    data_dir = Path(os.environ.get("XDG_DATA_HOME") or Path("~/.local/share").expanduser())
+    completions = source_code_location.joinpath("resources", "completions")
+    targets = [
+        ("zsh", completions.joinpath("zsh", "_isisdl"), data_dir.joinpath("zsh", "site-functions", "_isisdl")),
+        ("bash", completions.joinpath("bash", "bash_isisdl"), data_dir.joinpath("bash-completion", "completions", "isisdl")),
+    ]
 
-            # 1. Find install path (default .local/share/zsh/site-functions or .local/share/isisdl/)
-            # 2. copy _isisdl there
+    # Older versions installed the zsh script as a bash completion
+    stale = data_dir.joinpath("bash-completion", "completions", "_isisdl")
+    try:
+        if stale.read_text().startswith("#compdef _isisdl"):
+            stale.unlink()
+    except (OSError, UnicodeDecodeError):
+        pass
 
-            # 3. Export this path to $FPATH via .zshrc (make this transparent to user)
-            # 4. autoload [path]/_isisdl
+    for shell, source, target in targets:
+        if shutil.which(shell) is None or not source.exists():
+            continue
 
-            for final_path in whitelist_paths:
-                for p in fpath:
-                    if final_path == p and not (os.path.exists(final_path) and not os.access(final_path, os.W_OK | os.X_OK)):
-                        break
-
-            else:
-                final_path = default_path
-
-            # Here the file is always copied to the destination dir.
-            # This is fine since the Filesystem will (hopefully) realize that the files are the same and thus ignore it.
-            os.makedirs(final_path, exist_ok=True)
-
-            completion_source = source_code_location.joinpath("resources", "completions", "zsh", "_isisdl")
-            if completion_source.exists():
-                shutil.copy(completion_source, final_path)
-                os.chmod(
-                    os.path.join(final_path, "_isisdl"),
-                    stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP | stat.S_IROTH,
-                )
-
-            # TODO: Also tag this file as autoloadable
-
-        if shutil.which("fish") is not None:
-            # TODO
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(source, target)
+            target.chmod(stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP | stat.S_IROTH)
+        except OSError:
             pass
-
-        if shutil.which("bash") is not None:
-            final_path = f"{user_dir}/.local/share/bash-completion/completions"
-            os.makedirs(final_path, exist_ok=True)
-            completion_source = source_code_location.joinpath("resources", "completions", "zsh", "_isisdl")
-            if completion_source.exists():
-                shutil.copy(completion_source, final_path)
-                os.chmod(
-                    os.path.join(final_path, "_isisdl"),
-                    stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP | stat.S_IROTH,
-                )
 
 
 def clear() -> None:
