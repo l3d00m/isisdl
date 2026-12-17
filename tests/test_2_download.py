@@ -93,3 +93,29 @@ def test_no_token_to_third_party(tmp_path: Path) -> None:
     s = Sess(Resp(Raw([b"abcdef"])))
     c.download(Thr(), s)  # type: ignore
     assert s.params == {}
+
+
+def test_conflict_resolution_emits_each_path_once(tmp_path: Path) -> None:
+    from isisdl.backend.request_helper import check_for_conflicts_in_files
+
+    course = Course("c", "c", "c", 1)
+
+    def mc(name: str, url: str, size: int, time: int, fname: str = "") -> MediaContainer:
+        return MediaContainer(name, url, url, tmp_path / (fname or name), time, course, MediaType.document, size)
+
+    files = [
+        mc("a.pdf", "https://isis.tu-berlin.de/1", 10, 1),
+        mc("b.pdf", "https://isis.tu-berlin.de/2", 20, 1),
+        # Same name and size: hard link
+        mc("c.pdf", "https://isis.tu-berlin.de/3", 30, 1, "c.pdf"),
+        mc("c.pdf", "https://isis.tu-berlin.de/4", 30, 2, "c2.pdf"),
+        # Same path, different sizes: renamed
+        mc("d.pdf", "https://isis.tu-berlin.de/5", 40, 1),
+        mc("d.pdf", "https://isis.tu-berlin.de/6", 41, 2),
+    ]
+    out = check_for_conflicts_in_files(files)
+    paths = [str(f.path) for f in out]
+
+    assert len(out) == len(set(map(id, out)))
+    assert len(paths) == len(set(paths))
+    assert sorted(f.url[-1] for f in out) == ["1", "2", "3", "5", "6"]

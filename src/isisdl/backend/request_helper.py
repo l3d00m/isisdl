@@ -1040,7 +1040,7 @@ def check_for_conflicts_in_files(files: List[MediaContainer]) -> List[MediaConta
                 if resolution.path != con.path:
                     resolution._links.append(con)
 
-        final_list.append(resolution)
+            final_list.append(resolution)
 
     files = new_files
 
@@ -1048,12 +1048,13 @@ def check_for_conflicts_in_files(files: List[MediaContainer]) -> List[MediaConta
     for file in set(files):
         conflicts[file.path].append(file)
 
+    remaining: List[MediaContainer] = []
     for typ, conflict in conflicts.items():
         conflict.sort(key=lambda x: x.time)
 
         if len(conflict) == 1:
             # Don't handle the conflict here
-            continue
+            remaining.append(conflict[0])
 
         elif all(item.size == conflict[0].size for item in conflict):
             # Only same sizes
@@ -1069,12 +1070,13 @@ def check_for_conflicts_in_files(files: List[MediaContainer]) -> List[MediaConta
                 final_list.append(file)
 
         else:
-            continue
+            # Unresolvable: keep the newest so the path is only written once
+            remaining.append(conflict[-1])
 
     # Finally filter the remaining files based on the url
     hard_link_conflicts = defaultdict(list)
 
-    for file in {file.path: file for file in files}.values():
+    for file in remaining:
         hard_link_conflicts[file.download_url].append(file)
 
     for conflict in hard_link_conflicts.values():
