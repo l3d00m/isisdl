@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -17,7 +18,7 @@ from typing import Any
 
 from isisdl.backend.crypt import get_credentials
 from isisdl.backend.request_helper import MediaContainer, RequestHelper
-from isisdl.backend.status import RequestHelperStatus, print_log_messages
+from isisdl.backend.status import RequestHelperStatus
 from isisdl.settings import (
     compress_duration_for_insta_kill,
     compress_duration_for_to_low_efficiency,
@@ -34,7 +35,7 @@ from isisdl.settings import (
     is_windows,
     status_time,
 )
-from isisdl.utils import HumanBytes, MediaType, OnKill, database_helper, do_ffprobe, generate_error_message, on_kill
+from isisdl.utils import HumanBytes, MediaType, OnKill, clear, database_helper, do_ffprobe, generate_error_message, on_kill
 
 
 def check_ffmpeg_exists() -> None:
@@ -147,6 +148,21 @@ def covariance(x: list[int], y: list[float]) -> float:
 
 
 # TODO: Migrate this to Status
+def print_log_messages(strings: list[str], last_num: int) -> int:
+    if last_num:
+        if is_windows:
+            clear()
+        else:
+            print(f"\033[{last_num}F", end="")
+
+    width = shutil.get_terminal_size().columns
+    lines = [item if len(item) < width - 2 else item[: width - 3] + "..." for item in strings]
+    final_str = "\n".join(line.ljust(width) for line in lines)
+    print(final_str)
+
+    return final_str.count("\n") + 1
+
+
 class CompressStatus(Thread):
     files: list[MediaContainer]
     helper: RequestHelper

@@ -33,7 +33,6 @@ from isisdl.settings import (
     password_hash_iterations,
     password_hash_length,
     python_executable,
-    status_chop_off,
     status_progress_bar_resolution,
     status_time,
     systemd_dir_location,
@@ -70,7 +69,6 @@ def test_settings() -> None:
 
     assert 30 <= status_progress_bar_resolution <= 60
     assert 8 <= download_progress_bar_resolution <= 12
-    assert 2 <= status_chop_off <= 3
 
     assert 2**15 <= download_chunk_size <= 2**17
     assert 16 <= discover_num_threads <= 48

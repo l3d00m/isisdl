@@ -22,6 +22,7 @@ dependencies = [
     "pyinotify>=0.9.6; sys_platform == 'linux'",
     "pyyaml>=6.0.2",
     "requests>=2.32",
+    "rich>=14",
 ]
 
 [project.scripts]

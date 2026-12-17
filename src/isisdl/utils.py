@@ -968,7 +968,7 @@ def compare_download_diff() -> None:
         files = list(p.rglob("*"))
         total_file_size = sum(it.stat().st_size for it in files)
 
-        with Status(f"Calculating checksums for {p}", total_file_size) as status:
+        with Status(f"Calculating checksums for {p}", total_file_size, is_bytes=True) as status:
             if enable_multithread:
                 with ThreadPoolExecutor(os.cpu_count()) as ex:
                     checksums = list(ex.map(calc_checksum, filter(lambda it: not it.is_dir() and it not in extra_forbidden_paths, files), repeat(status)))
@@ -1177,11 +1177,12 @@ def generate_error_message(ex: Exception) -> NoReturn:
     if is_testing:
         raise ex
 
-    print("\nI have encountered the following Exception. I'm sorry this happened 😔\n")
-    print(traceback.format_exc())
+    from isisdl.console import console
+
+    console.print_exception()
 
     file_location = path(error_directory_location, f"{int(datetime.now().timestamp())}.txt")
-    print(f"I have logged this error to the file\n{file_location}")
+    console.print(f"[err]isisdl crashed.[/] The traceback was saved to [accent]{file_location}[/]")
 
     os.makedirs(path(error_directory_location), exist_ok=True)
     with open(file_location, "w") as f:

@@ -94,7 +94,6 @@ Please press enter to continue.
     else:
         # Main routine
         CourseDownloader().start()
-        print("\nDone! Have a nice day ^.^")
 
 
 def main() -> None:

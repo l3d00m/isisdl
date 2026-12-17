@@ -22,15 +22,17 @@ from urllib.parse import urlparse
 from requests import Response, Session
 from requests.adapters import HTTPAdapter
 from requests.exceptions import InvalidSchema
+from rich.markup import escape
+from rich.tree import Tree
 
 from isisdl.backend.crypt import get_credentials
-from isisdl.backend.status import DownloadStatus, RequestHelperStatus, StatusOptions
+from isisdl.backend.status import DownloadStatus, RequestHelperStatus, StatusOptions, human_bytes
+from isisdl.console import console
 from isisdl.settings import (
     bandwidth_download_files_mavg_perc,
     datetime_str,
     discover_num_threads,
     download_chunk_size,
-    download_progress_bar_resolution,
     download_static_sleep_time,
     download_timeout,
     download_timeout_multiplier,
@@ -44,7 +46,6 @@ from isisdl.settings import (
     num_tries_download,
     perc_diff_for_checksum,
     regex_is_isis_document,
-    status_time,
     token_queue_download_refresh_rate,
     url_finder,
 )
@@ -512,30 +513,6 @@ class MediaContainer:
 
         return sanitize_name(self._name, False)
 
-    def render_progress_bar(self) -> str:
-        if self.size in {0, -1}:
-            percent: float = 0.0
-        elif self.current_size is None:
-            percent = 0.0
-        else:
-            percent = self.current_size / self.size
-
-        # Sometimes this bug happens… I don't know why and I don't feel like debugging it.
-        if percent > 1:
-            percent = 1.0
-
-        progress_chars = int(percent * download_progress_bar_resolution)
-        return "╶" + "█" * progress_chars + " " * (download_progress_bar_resolution - progress_chars) + "╴"
-
-    def render_status(self, course_pad: int = 0, hostname_pad: int = 0, stream: bool = False) -> str:
-        return (
-            f"{'Stream:  ' if stream else ''}{self.render_progress_bar()} "
-            f"[ {HumanBytes.format_pad(self.current_size)} | {HumanBytes.format_pad(self.size)} ]"
-            f" - {str(self.course):<{course_pad}}"
-            f" - {urlparse(self.url).hostname:<{hostname_pad}}"
-            f" - {self}"
-        )
-
     def __repr__(self) -> str:
         return self.__str__()
 
@@ -940,13 +917,11 @@ class RequestHelper:
 
         self.analyze_most_common_urls(pre_containers)
 
-        if (num_cached := sum(pre_container.is_cached for pre_container in pre_containers)) != len(pre_containers):
+        if not all(pre_container.is_cached for pre_container in pre_containers):
             if status is not None:
-                status.set_total(len([item for item in pre_containers if not item.is_ready]))
-                status.count = num_cached
                 status.set_build_cache_files(pre_containers)
                 status.set_status(StatusOptions.building_cache)
-                status._eta_start_time = datetime.now()
+                status.set_total(len([item for item in pre_containers if not item.is_ready]))
 
             # Only multithread if there are actual requests going to be made.
             if enable_multithread:
@@ -1219,43 +1194,54 @@ class CourseDownloader:
 
         CourseDownloader._did_message = True
 
-        if not any(item._newly_downloaded or item._newly_discovered for item in collapsed_containers):
-            print("No new files to download ... (cricket sounds)")
+        downloaded = [item for item in collapsed_containers if item._newly_downloaded]
+        discovered = [item for item in collapsed_containers if item._newly_discovered and not item._newly_downloaded]
+
+        if not downloaded and not discovered:
+            console.print("[dim]No new files.[/]")
             return
 
-        try:
-            with path(log_file_location).open() as f:
-                prev_msg = f.read()
-
-            now_msg = f"""
+        now_msg = f"""
 ===== {datetime.now().strftime(datetime_str)} =====
 
 Running isisdl version {__version__}
 
 Newly downloaded files:
 
-{chr(10).join(item.string_dump() for item in collapsed_containers if item._newly_downloaded) or "None"}
+{chr(10).join(item.string_dump() for item in downloaded) or "None"}
 
 
 Newly discovered files:
 
-{chr(10).join(item.string_dump() for item in collapsed_containers if item._newly_discovered) or "None"}
+{chr(10).join(item.string_dump() for item in discovered) or "None"}
 
 
 
 """
-
-            with path(log_file_location).open("w") as f:
-                f.write(now_msg)
-                f.write(prev_msg)
-
-            if len([item for item in collapsed_containers if item._newly_downloaded or item._newly_discovered]) < 50:
-                print("".join(now_msg.splitlines(keepends=True)[4:]))
-            else:
-                print(f"Downloaded / Discovered too many files to list here. If you are interested please look at\n`{path(log_file_location)}`")
-
+        try:
+            log_file = path(log_file_location)
+            prev_msg = log_file.read_text() if log_file.exists() else ""
+            log_file.write_text(now_msg + prev_msg)
         except OSError:
             pass
+
+        if len(downloaded) + len(discovered) > 50:
+            console.print(f"{len(downloaded)} new files, {len(discovered)} discovered but not downloaded. Full list in [accent]{path(log_file_location)}[/]")
+            return
+
+        by_course: dict[str, list[tuple[MediaContainer, bool]]] = defaultdict(list)
+        for item in downloaded:
+            by_course[str(item.course)].append((item, True))
+        for item in discovered:
+            by_course[str(item.course)].append((item, False))
+
+        console.print()
+        for course_name, items in sorted(by_course.items()):
+            tree = Tree(f"[bold]{escape(course_name)}[/]")
+            for item, is_new in items:
+                size = f" [dim]{human_bytes(item.size)}[/]" if item.size not in {0, -1} else ""
+                tree.add(f"[ok]+[/] {escape(str(item))}{size}" if is_new else f"[dim]- {escape(str(item))} (not downloaded)[/]")
+            console.print(tree)
 
     def stream_files(self, files: dict[MediaType, list[MediaContainer]], throttler: DownloadThrottler, status: DownloadStatus, session: SessionWithKey) -> None:
         if is_windows or is_macos:
@@ -1442,7 +1428,7 @@ Newly discovered files:
         collapsed_containers = [item for row in CourseDownloader.containers.values() for item in row]
 
         while not all(item._done for item in collapsed_containers):
-            time.sleep(status_time)
+            time.sleep(0.1)
 
         CourseDownloader.message_what_did_i_do(collapsed_containers)
 

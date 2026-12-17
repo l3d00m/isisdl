@@ -116,12 +116,6 @@ status_progress_bar_resolution = 50
 # The number of spaces for the downloads progress bar.
 download_progress_bar_resolution = 10
 
-course_pad_minimum_width = 20
-hostname_pad_minimum_width = 17
-
-# Chop off the last ↓ characters of the status message for a ...
-status_chop_off = 3
-
 # The status message is replaced every ↓ seconds  (on Windows™ cmd it is *very* slow)
 status_time = 0.2 if not is_windows else 0.75
 

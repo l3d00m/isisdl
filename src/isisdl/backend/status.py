@@ -1,117 +1,134 @@
 from __future__ import annotations
 
 import enum
-import shutil
-import time
-from datetime import datetime, timedelta
-from threading import Lock, Thread
+from datetime import timedelta
+from threading import Lock
+from time import monotonic
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
-from isisdl.settings import course_pad_minimum_width, hostname_pad_minimum_width, is_windows, status_chop_off, status_progress_bar_resolution, status_time
-from isisdl.utils import DownloadThrottler, HumanBytes, MediaType, args, clear
+from rich.console import Group, RenderableType
+from rich.errors import LiveError
+from rich.live import Live
+from rich.progress_bar import ProgressBar
+from rich.spinner import Spinner
+from rich.table import Table
+from rich.text import Text
+
+from isisdl.console import console, success
+from isisdl.settings import is_testing
+from isisdl.utils import DownloadThrottler, HumanBytes, MediaType, args
 
 if TYPE_CHECKING:
-    from isisdl.backend.request_helper import MediaContainer, PreMediaContainer, RequestHelper
+    from isisdl.backend.request_helper import MediaContainer, PreMediaContainer
 
 
-def maybe_chop_off_str(st: str, width: int) -> str:
-    if len(st) > width - status_chop_off + 1:
-        return str(st[: width - status_chop_off] + "." * status_chop_off)
-    return st.ljust(width)
+def human_bytes(num: float | None) -> str:
+    if num is None:
+        return "?"
+    n, unit = HumanBytes.format(num)
+    return f"{n:.2f} {unit.strip()}"
 
 
-def print_log_messages(strings: list[str], last_num: int) -> int:
-    if last_num:
-        if is_windows:
-            # Windows does not support ANSI escape sequences…
-            clear()
-        else:
-            print(f"\033[{last_num}F", end="")
-
-    # First sanitize the output
-    width = shutil.get_terminal_size().columns
-
-    for i, item in enumerate(strings):
-        strings[i] = maybe_chop_off_str(item, width)
-
-    final_str = "\n".join(strings)
-    print(final_str)
-
-    # Erase all previous chars
-    return final_str.count("\n") + 1
+def format_eta(seconds: float) -> str:
+    return str(timedelta(seconds=int(seconds)))
 
 
-class Status(Thread):
+def progress_line(completed: float, total: float, label: str, eta: float | None = None, width: int = 40) -> Table:
+    grid = Table.grid(padding=(0, 1))
+    grid.add_row(
+        ProgressBar(total=max(total, 1), completed=min(completed, total), width=width),
+        Text(f"{completed / max(total, 1):>4.0%}"),
+        Text(label, style="dim"),
+        Text(f"ETA {format_eta(eta)}" if eta is not None else "", style="dim"),
+    )
+    return grid
+
+
+class Status:
+    """A live status display. Rendering happens on rich's refresh thread, so workers only update counters."""
+
     total: int | None
     message: str
-
     count: int | None = None
-    _show_progress_bar: bool = True
-    _show_eta: bool = True
-    _eta_start_time: datetime = datetime.now()
+    is_bytes: bool = False
 
-    _i = 0
-    _last_text_len = 0
-    _running = True
     _lock = Lock()
 
-    def __init__(self, message: str = "", total: int | None = None) -> None:
+    def __init__(self, message: str = "", total: int | None = None, is_bytes: bool = False) -> None:
         self.message = message
         self.count = 0
         self.total = total
+        self.is_bytes = is_bytes
+        self._start = monotonic()
+        self._live: Live | None = None
+        self._spinner = Spinner("dots", style="accent")
 
-        super().__init__(daemon=True)
-        self.start()
+        if not is_testing:
+            live = Live(get_renderable=self.render, console=console, refresh_per_second=8, transient=True)
+            try:
+                live.start()
+                self._live = live
+            except LiveError:
+                pass
 
     def __enter__(self) -> Any:
-        self._eta_start_time = datetime.now()
+        self._start = monotonic()
         return self
 
     def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
-        self._running = False
+        self._close(finish=exc_type is None)
 
     def stop(self) -> None:
-        self._running = False
+        self._close(finish=True)
 
-    def run(self) -> None:
-        while self._running:
-            log_strings = ["", self.message + " " + "." * self._i]
-            if self._show_eta:
-                if self.total and self.count and (time_diff := datetime.now() - self._eta_start_time).total_seconds() > 0.2:
-                    avg_time = time_diff.total_seconds() / self.count
-                    log_strings.append(f"Done in: {timedelta(seconds=int((self.total - self.count) * avg_time))}")
-                else:
-                    log_strings.append("Done in: ?")
+    def _close(self, finish: bool) -> None:
+        live, self._live = self._live, None
+        if live is not None:
+            live.stop()
+            if finish:
+                self.on_finish()
 
-            log_strings.append("")
-            log_strings.extend(self.generate_log_message())
-            log_strings.append("")
+    def on_finish(self) -> None:
+        if self.message:
+            success(self.message)
 
-            if self._show_progress_bar and self.count is not None and self.total is not None:
-                perc_done = int(self.count / (self.total or 1) * status_progress_bar_resolution)
-                log_strings.append(f"[{'█' * perc_done}{' ' * (status_progress_bar_resolution - perc_done)}]")
+    def eta(self) -> float | None:
+        if not self.total or not self.count:
+            return None
+        elapsed = monotonic() - self._start
+        if elapsed < 0.5:
+            return None
+        return elapsed / self.count * (self.total - self.count)
 
-            log_strings.append("")
-            if self._running:
-                self._last_text_len = print_log_messages(log_strings, self._last_text_len)
+    def render(self) -> RenderableType:
+        self._spinner.update(text=Text(self.message, style="bold"))
+        parts: list[RenderableType] = [self._spinner]
 
-            self._i = (self._i + 1) % 4
-            time.sleep(status_time)
+        if self.total and self.count is not None:
+            if self.is_bytes:
+                label = f"{human_bytes(self.count)} / {human_bytes(self.total)}"
+            else:
+                label = f"{self.count} / {self.total}"
+            parts.append(progress_line(self.count, self.total, label, self.eta()))
 
-    def generate_log_message(self) -> list[str]:
+        parts.extend(self.render_details())
+        return Group(*parts)
+
+    def render_details(self) -> list[RenderableType]:
         return []
 
     def add(self, num: int) -> None:
-        if self.count is not None:
-            self.count += num
+        with self._lock:
+            if self.count is not None:
+                self.count += num
 
     def done(self, *args: Any, **kwargs: Any) -> None:
-        if self.count is not None:
-            if self.count == 0:
-                self._eta_start_time = datetime.now()
-
-            self.count += 1
+        with self._lock:
+            if self.count is not None:
+                if self.count == 0:
+                    self._start = monotonic()
+                self.count += 1
 
 
 class StatusOptions(enum.Enum):
@@ -122,14 +139,23 @@ class StatusOptions(enum.Enum):
     done = 4
 
 
+_status_messages = {
+    StatusOptions.startup: "Starting up",
+    StatusOptions.authenticating: "Logging in to ISIS",
+    StatusOptions.getting_content: "Fetching course contents",
+    StatusOptions.building_cache: "Checking new files",
+    StatusOptions.done: "",
+}
+
+
 class RequestHelperStatus(Status):
     status: StatusOptions
     files: list[PreMediaContainer]
 
     def __init__(self) -> None:
-        self.set_status(StatusOptions.startup)
+        self.status = StatusOptions.startup
         self.files = []
-        super().__init__()
+        super().__init__(_status_messages[StatusOptions.startup])
 
     def set_total(self, total: int) -> None:
         self.total = total
@@ -138,55 +164,29 @@ class RequestHelperStatus(Status):
         self.files = files
 
     def set_status(self, status: StatusOptions) -> None:
-        self._i = 0
+        if self._live is not None and self.status not in {StatusOptions.startup, status}:
+            success(self.message)
+
         self.status = status
-        self.count = 0 if status == StatusOptions.getting_content or status == StatusOptions.building_cache else None
+        self.count = 0 if status in {StatusOptions.getting_content, StatusOptions.building_cache} else None
+        self.total = None
+        self.message = _status_messages[status]
+        self._start = monotonic()
 
-        if self.status == StatusOptions.startup:
-            self.message = "Starting up"
-
-        elif self.status == StatusOptions.authenticating:
-            self.message = "Authenticating with ISIS"
-
-        elif self.status == StatusOptions.getting_content:
-            self.message = "Getting the content of the Courses"
-
-        elif self.status == StatusOptions.building_cache:
-            self.message = "Building request cache for files"
-
-        else:
-            self.message = ""
-
-    def generate_log_message(self) -> list[str]:
+    def render_details(self) -> list[RenderableType]:
         if self.status != StatusOptions.building_cache:
             return []
 
-        mapping: dict[MediaType, list[PreMediaContainer]] = {typ: [] for typ in MediaType}
-
+        counts: dict[MediaType, list[int]] = {typ: [0, 0] for typ in MediaType if typ != MediaType.corrupted}
         for file in self.files:
-            mapping[file.media_type].append(file)
+            if file.media_type in counts:
+                counts[file.media_type][0] += file.is_cached
+                counts[file.media_type][1] += 1
 
-        counts = {typ: (sum(1 for file in files if file.is_cached), len(files)) for typ, files in mapping.items()}
-        max_len = max(len(str(item[1])) for item in counts.values())
-
-        return [f"{str(cached).rjust(max_len)} / {str(total).rjust(max_len)} {typ}{'s' if total != 1 else ''}" for typ, (cached, total) in counts.items() if typ != MediaType.corrupted] + ["", "(will be cached)"]
-
-
-class CompressStatusUwU(Status):
-    _show_progress_bar = False
-    _show_eta = False
-
-    files: list[MediaContainer]
-    helper: RequestHelper
-
-    def __init__(self, files: list[MediaContainer], helper: RequestHelper) -> None:
-        super().__init__("Compressing files", len(files))
+        return [Text("  ".join(f"{typ}s {cached}/{total}" for typ, (cached, total) in counts.items() if total), style="dim")]
 
 
 class DownloadStatus(Status):
-    _show_progress_bar = False
-    _show_eta = False
-
     def __init__(self, files: dict[MediaType, list[MediaContainer]], num_threads: int, throttler: DownloadThrottler):
         self.files = [item for row in list(files.values()) for item in row]
         self.finished_files = 0
@@ -198,7 +198,7 @@ class DownloadStatus(Status):
 
         self.thread_files: dict[int, MediaContainer | None] = {i: None for i in range(num_threads)}
         self.stream_file: MediaContainer | None = None
-        super().__init__("Downloading content", total=len(self.files))
+        super().__init__("Downloading", total=len(self.files))
 
     def add_container(self, thread_id: int, container: MediaContainer) -> None:
         self.thread_files[thread_id] = container
@@ -224,42 +224,52 @@ class DownloadStatus(Status):
             elif item._stop:
                 self.total_downloaded += item.size
 
-    def generate_log_message(self) -> list[str]:
-        log_strings = []
+    def on_finish(self) -> None:
+        num = sum(1 for item in self.files if item._newly_downloaded)
+        success(f"Downloaded {num} new file{'s' if num != 1 else ''} ({human_bytes(self.total_downloaded)})")
 
-        total_size = sum(item.size for item in self.files if item.size != -1)
-        downloaded_bytes = self.total_downloaded + sum(item.current_size for item in self.thread_files.values() if item is not None and item.current_size is not None)
-        curr_bandwidth = HumanBytes.format_str(self.throttler.bandwidth_used)
+    def render(self) -> RenderableType:
+        active = [item for item in self.thread_files.values() if item is not None]
+        downloaded = self.total_downloaded + sum(item.current_size for item in active if item.current_size is not None)
+        bandwidth = self.throttler.bandwidth_used
+        limit = f" (limit {self.throttler.download_rate} MiB/s)" if self.throttler.download_rate != -1 else ""
 
-        log_strings.append("")
-        log_strings.append(f"Current bandwidth usage: {curr_bandwidth}/s {f'(limited to {self.throttler.download_rate} MiB/s)' if self.throttler.download_rate != -1 else ''}")
+        self._spinner.update(text=Text.assemble(("Downloading ", "bold"), (f"{self.finished_files} / {len(self.files)} files", "dim")))
+        eta = (self.total_size - downloaded) / bandwidth if bandwidth > 0 else None
+        overall = progress_line(downloaded, self.total_size, f"{human_bytes(downloaded)} / {human_bytes(self.total_size)}  {human_bytes(bandwidth)}/s{limit}", eta)
 
-        # General meta-info
-        log_strings.append(f"Downloaded {HumanBytes.format_str(downloaded_bytes)} / {HumanBytes.format_str(total_size)}")
-        log_strings.append(f"Finished:  {self.finished_files} / {len(self.files)} files")
-        log_strings.append(f"Done in: {timedelta(seconds=int((total_size - downloaded_bytes) / max(self.throttler.bandwidth_used, 1)))}")
-        log_strings.append("")
+        parts: list[RenderableType] = [self._spinner, overall]
 
-        # Now determine the already downloaded amount and display it
-        course_pad = max(max(len(str(item.course)) if item is not None else 1 for item in self.thread_files.values()), course_pad_minimum_width)
-        hostname_pad = max(max(len(urlparse(item.url).hostname or "") if item is not None else 1 for item in self.thread_files.values()), hostname_pad_minimum_width)
-
-        for _thread_id, container in self.thread_files.items():
-            if container is None:
-                if args.stream is False:
-                    log_strings.append("")
-                continue
-
-            log_strings.append(container.render_status(course_pad, hostname_pad))
-
-        # Optional streaming info
+        rows = [(item, False) for item in active]
         if self.stream_file is not None:
-            if args.stream is False:
-                log_strings.extend(("", ""))
+            rows.append((self.stream_file, True))
 
-            log_strings.append(self.stream_file.render_status(stream=True))
+        if rows:
+            table = Table.grid(padding=(0, 1))
+            table.add_column(width=20)
+            table.add_column(justify="right", no_wrap=True, style="dim")
+            table.add_column(max_width=28, no_wrap=True, overflow="ellipsis", style="cyan")
+            table.add_column(no_wrap=True, overflow="ellipsis")
 
-        if args.stream and self.stream_file is None:
-            log_strings.append("Stream: Waiting")
+            for item, is_stream in rows:
+                host = urlparse(item.url).hostname or ""
+                name = Text(str(item))
+                if is_stream:
+                    name = Text.assemble(("stream ", "magenta"), name)
+                if host and not host.endswith("tu-berlin.de"):
+                    name.append(f"  {host}", style="dim")
 
-        return log_strings
+                current = item.current_size or 0
+                size = item.size if item.size not in {0, -1} else 0
+                table.add_row(
+                    ProgressBar(total=max(size, 1), completed=min(current, size) if size else 0, width=20),
+                    f"{human_bytes(current)} / {human_bytes(size or None)}",
+                    str(item.course),
+                    name,
+                )
+            parts.append(table)
+
+        elif args.stream:
+            parts.append(Text("Stream: waiting", style="dim"))
+
+        return Group(*parts)
