@@ -87,13 +87,7 @@ course_ids_cant_unsub_from = {
 error_directory_location = ".errors"
 error_text = "\033[1;91mError:\033[0m"
 
-# Static settings
-is_static = False
-
-if is_static:
-    python_executable = os.path.realpath(sys.argv[0])
-else:
-    python_executable = sys.executable
+python_executable = sys.executable
 
 # A constant to detect if you are on Windows.
 is_windows = platform.system() == "Windows"

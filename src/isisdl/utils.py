@@ -51,7 +51,6 @@ from isisdl.settings import (
     force_filesystem,
     is_autorun,
     is_first_time,
-    is_static,
     is_testing,
     is_windows,
     lock_file_location,
@@ -455,7 +454,7 @@ def startup() -> None:
             with open(config_file_location, "w") as f:
                 f.write(f"# You probably want to start by copying {example_config_file_location} and adapting it.\n")
 
-    if not is_windows and not is_static:
+    if not is_windows:
         install_completions()
 
 

@@ -32,7 +32,6 @@ from isisdl.settings import (
     example_config_file_location,
     export_config_file_location,
     is_autorun,
-    is_static,
     lock_file_location,
     master_password,
     num_tries_download,
@@ -69,7 +68,6 @@ def test_settings() -> None:
     assert error_directory_location == ".errors"
     assert error_text == "\033[1;91mError:\033[0m"
 
-    assert is_static is False
     assert python_executable == sys.executable
     assert is_autorun is False
 

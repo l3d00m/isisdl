@@ -5,7 +5,7 @@ import isisdl.compress as compress
 from isisdl.backend import sync_database
 from isisdl.backend.config import config_wizard, init_wizard
 from isisdl.backend.request_helper import CourseDownloader
-from isisdl.settings import error_text, forbidden_chars, fstype, has_ffmpeg, is_first_time, is_macos, is_online, is_static, is_windows, python_executable, working_dir_location
+from isisdl.settings import error_text, forbidden_chars, fstype, has_ffmpeg, is_first_time, is_macos, is_online, is_windows, python_executable, working_dir_location
 from isisdl.utils import Config, acquire_file_lock_or_exit, args, compare_download_diff, config, database_helper, export_config, generate_error_message, migrate_database
 from isisdl.version import __version__
 
@@ -14,7 +14,6 @@ def print_version() -> None:
     print(f"""isisdl version {__version__}
 
 Running on {"MacOS" if is_macos else "Windows" if is_windows else "Linux"}
-This is{"" if is_static else " not"} the compiled version
 
 working directory: {working_dir_location}
 python executable: {python_executable}

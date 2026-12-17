@@ -28,8 +28,6 @@ there is planned support for youtube, prezi, doi and some more libraries.
 
 `isisdl` requires Python 3.12 or newer.
 
-A standalone executable can be built with Nuitka using the scripts in `compile/`.
-
 There are also a variety of tests that ensure everything is working properly across all platforms.
 
 ### Compression of videos
