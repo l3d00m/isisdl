@@ -2,13 +2,57 @@
 
 ![Tests](https://github.com/l3d00m/isisdl/actions/workflows/tests.yml/badge.svg)
 
-> **Maintained fork.** The original repository (Emily3403/isisdl) has been deleted and the last PyPI release
-> (1.3.21) can no longer log in to ISIS. This fork carries upstream 1.3.22, the login fix from
-> [Kreijstal/isisdl](https://github.com/Kreijstal/isisdl), and a set of bug and security fixes. The self-updater
-> and telemetry have been removed. If you used an older version, reset your ISIS security keys
-> (Preferences, Security keys), because old versions sent the API token to external hosts.
-
 A downloading utility for [ISIS](https://isis.tu-berlin.de/) of TU-Berlin. Download all your files and videos from ISIS.
+
+> **Fork, last maintained December 2026.** The original repository (Emily3403/isisdl) is no longer available and the
+> last PyPI release (1.3.21) can no longer log in to ISIS. This fork is based on upstream 1.3.22, includes the login fix
+> from [Kreijstal/isisdl](https://github.com/Kreijstal/isisdl) and adds a number of bug fixes.
+
+## Installation
+
+Install it as a tool with [uv](https://docs.astral.sh/uv/) (requires Python 3.12 or newer):
+
+```shell
+uv tool install git+https://github.com/l3d00m/isisdl
+```
+
+Update it later with `uv tool upgrade isisdl`.
+
+Do not install `isisdl` from PyPI or the AUR: those packages are the 1.3.21 release, which cannot log in anymore.
+
+## Usage
+
+```shell
+isisdl
+```
+
+The first run guides you through a short setup (credentials, what to download, optional systemd timer). After that,
+every run synchronizes your files with ISIS.
+
+Additional modes:
+
+- `--help`: Displays a helpful message.
+- `--init`: Will guide you through the base configuration.
+- `--config`: Will guide you through additional configuration.
+- `--sync`: Will synchronize the local database with ISIS.
+- `--compress`: Launches `ffmpeg` and compresses videos.
+- `--stream`: Launches `isisdl` in streaming mode.
+- `--force`: Run even if ISIS seems unreachable.
+
+[//]: # (- `--subscribe`: Subscribes you to *all* publicly available courses)
+
+[//]: # (- `--unsubscribe`: Unsubscribes you from the courses you subscribed to.)
+
+## Security notice for users of older versions
+
+Versions up to 1.3.22 contained a bug that attached your ISIS access token to every download request, including
+requests to external sites linked from your courses (for example YouTube or Google Drive). This was not intended and is
+fixed in this fork. Because those sites may have logged the token, reset it once: in ISIS, open Preferences, then
+Security keys, and reset the key for the Moodle mobile app.
+
+Older versions also sent usage statistics (username, settings and course IDs) to a server of the original project if you
+agreed to telemetry during setup. With the original project gone, this fork removes telemetry and the self-updater
+entirely.
 
 ## Features
 
@@ -23,12 +67,6 @@ page, it will get downloaded. This might work depending on the link. Links to Go
 there is planned support for youtube, prezi, doi and some more libraries.
 
 *Note*: If you have a specific url you would like to have downloaded, feel free to submit an issue.
-
-### Compatibility
-
-`isisdl` requires Python 3.12 or newer.
-
-There are also a variety of tests that ensure everything is working properly across all platforms.
 
 ### Compression of videos
 
@@ -48,17 +86,7 @@ Once you open any file in the `~/isisdl` directory, this download will be priori
 This is especially useful, if you either don't want to download all video files, but still be able to view them
 with `vlc` (see the `--stream` option), or if you want to start watching videos while the download is still running.
 
-## Installation
-
-Install it as a tool with [uv](https://docs.astral.sh/uv/):
-
-```shell
-uv tool install git+https://github.com/l3d00m/isisdl
-```
-
-Do not install `isisdl` from PyPI or the AUR: those packages are the unmaintained 1.3.21 release, which cannot log in.
-
-### Development
+## Development
 
 ```shell
 uv sync
@@ -67,26 +95,4 @@ uv run pytest tests        # tests that log in need ISISDL_ACTUAL_USERNAME / ISI
 ./checkCode.sh             # ruff + mypy
 ```
 
-## Additional options
-
-`isisdl` ships with a few different modes of operating:
-
-- `--help`: Displays a helpful message.
-- `--init`: Will guide you through the base configuration.
-- `--config`: Will guide you through additional configuration.
-- `--sync`: Will synchronize the local database with ISIS.
-- `--compress`: Launches `ffmpeg` and compresses videos.
-- `--stream`: Launches `isisdl` in streaming mode.
-- `--force`: Run even if ISIS seems unreachable.
-
-[//]: # (- `--subscribe`: Subscribes you to *all* publicly available courses)
-
-[//]: # (- `--unsubscribe`: Unsubscribes you from the courses you subscribed to.)
-
-## Future Ideas
-
-### Sharing of compressed videos
-
-Compressed videos could be saved and distributed from a central server. The access would be restricted, so there is no
-copyright infringement. If you want to participate in that you can soon™ request access.
-
+The tests run on Linux and Windows with Python 3.12 to 3.14.
